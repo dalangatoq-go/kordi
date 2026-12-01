@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0d6256">
+  <meta name="description" content="Portal Koordinator Jumantik Warakas">
+  <title>Portal Koordinator · Jumantik Warakas</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="coordinator.css">
+  <link rel="icon" href="icons/favicon-48.png">
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <section id="loginScreen" class="auth-screen">
+      <div class="auth-top"><div class="brand-mark">J<span>+</span></div><div class="brand-copy"><b>JUMANTIK</b><small>WARAKAS · PORTAL KOORDINATOR</small></div></div>
+      <div class="auth-content">
+        <div class="eyebrow">PORTAL KOORDINATOR</div>
+        <h1>Kelola wilayah,<br><em>lindungi warga.</em></h1>
+        <p class="auth-desc">Pantau kader, kelola pendaftaran, dan pastikan kegiatan pemantauan jentik berjalan terarah.</p>
+        <form id="loginForm" class="auth-card">
+          <label>Email koordinator<input id="loginEmail" type="email" autocomplete="username" placeholder="email yang digunakan saat aktivasi" required></label>
+          <label>Password<div class="password-wrap"><input id="loginPassword" type="password" autocomplete="current-password" placeholder="Masukkan password" required><button type="button" id="togglePassword" aria-label="Tampilkan password">◉</button></div></label>
+          <p id="loginError" class="form-error" role="alert"></p>
+          <button class="primary-btn full" type="submit" id="loginButton">Masuk ke portal <span>→</span></button>
+          <button class="text-btn" type="button" id="showActivation">Aktivasi akun koordinator</button>
+        </form>
+        <div class="demo-note"><span class="demo-dot"></span><div><b>Login terhubung ke sistem</b><small>Gunakan email dan password yang dibuat saat aktivasi akun koordinator.</small></div></div>
+      </div>
+      <div class="auth-footer">Jumantik Warakas <span>•</span> Portal supervisi wilayah</div>
+    </section>
+
+    <section id="activationScreen" class="auth-screen hidden">
+      <div class="auth-top"><div class="brand-mark">J<span>+</span></div><div class="brand-copy"><b>JUMANTIK</b><small>AKTIVASI KOORDINATOR</small></div></div>
+      <div class="auth-content activation-content">
+        <button class="back-link" id="backToLogin">← Kembali ke login</button>
+        <div class="eyebrow">AKTIVASI AKUN</div><h1>Aktifkan akses<br><em>koordinator.</em></h1>
+        <p class="auth-desc">Akun hanya dapat diaktifkan jika NIK sudah didaftarkan Admin pada wilayah koordinator.</p>
+        <form id="activationForm" class="auth-card">
+          <label>NIK koordinator<input id="activationNik" inputmode="numeric" maxlength="16" autocomplete="off" placeholder="16 digit NIK terdaftar" required></label>
+          <label>Nama lengkap<input id="activationName" autocomplete="name" maxlength="100" placeholder="Nama sesuai identitas" required></label>
+          <label>Email aktif<input id="activationEmail" type="email" autocomplete="email" placeholder="Email untuk menerima kode OTP" required></label>
+          <label>Nomor HP<input id="activationPhone" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="08xxxxxxxxxx" required></label>
+          <label>Alamat<input id="activationAddress" autocomplete="street-address" maxlength="300" placeholder="Alamat tempat tinggal" required></label>
+          <label>Password baru<input id="activationPassword" type="password" autocomplete="new-password" minlength="8" maxlength="72" placeholder="Minimal 8 karakter" required></label>
+          <label id="activationOtpWrap" class="hidden">Kode OTP email<input id="activationOtp" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="Masukkan kode dari email"></label>
+          <p id="activationError" class="form-error" role="alert"></p>
+          <button class="primary-btn full" type="submit">Aktifkan akun <span>→</span></button>
+        </form>
+        <div class="notice-box">NIK, nama, dan wilayah akan dicocokkan dengan penetapan Admin. Setelah aktivasi berhasil, masuk menggunakan email dan password yang dibuat di sini. Aktivasi memerlukan verifikasi OTP email.</div>
+      </div>
+      <div class="auth-footer">Jumantik Warakas <span>•</span> Aktivasi akun</div>
+    </section>
+
+    <section id="portal" class="portal hidden">
+      <aside class="sidebar" id="sidebar">
+        <div class="side-brand"><div class="brand-mark small">J<span>+</span></div><div><b>JUMANTIK</b><small>PORTAL KOORDINATOR</small></div></div>
+        <div class="side-region"><span class="region-icon">⌖</span><div><small>WILAYAH TANGGUNG JAWAB</small><b id="sideRegion">RW 012 · Warakas</b></div></div>
+        <nav class="side-nav" aria-label="Navigasi utama">
+          <button class="nav-item active" data-page="dashboard"><span>▦</span> Ringkasan</button>
+          <button class="nav-item" data-page="kaders"><span>♙</span> Data kader <i id="navKaderCount">8</i></button>
+          <button class="nav-item" data-page="monitoring"><span>◷</span> Monitoring</button>
+          <button class="nav-item" data-page="reports"><span>▤</span> Laporan kegiatan</button>
+          <button class="nav-item" data-page="profile"><span>◎</span> Profil koordinator</button>
+        </nav>
+        <div class="side-bottom"><div class="side-user"><div class="avatar avatar-teal" id="sideAvatar">DL</div><div><b id="sideName">Dewi Lestari</b><small>Koordinator wilayah</small></div><button id="logoutButton" title="Keluar" aria-label="Keluar">↪</button></div><div class="side-version">Jumantik Warakas <span>Frontend preview</span></div></div>
+      </aside>
+      <main class="main-area">
+        <header class="topbar"><button id="menuToggle" class="icon-btn mobile-menu" aria-label="Buka navigasi">☰</button><div class="topbar-title"><small id="breadcrumb">PORTAL KOORDINATOR</small><b id="pageTitle">Ringkasan wilayah</b></div><div class="topbar-actions"><span class="preview-pill"><i></i> DEMO DATA</span><button class="icon-btn" id="topProfile" aria-label="Profil">◎</button></div></header>
+        <div id="pageContent" class="page-content"></div>
+        <nav class="mobile-nav" aria-label="Navigasi bawah"><button class="active" data-page="dashboard"><span>▦</span><small>Ringkasan</small></button><button data-page="kaders"><span>♙</span><small>Kader</small></button><button data-page="monitoring"><span>◷</span><small>Monitor</small></button><button data-page="reports"><span>▤</span><small>Laporan</small></button><button data-page="profile"><span>◎</span><small>Profil</small></button></nav>
+      </main>
+    </section>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="modalRoot"></div>
+  <script>window.JW_COORDINATOR_CONFIG={mode:"mock"};</script>
+  <script type="module" src="coordinator.js"></script>
+</body>
+</html>
