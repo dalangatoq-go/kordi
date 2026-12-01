@@ -23,7 +23,7 @@ const supabase = createClient(URL, PUBLISHABLE_KEY, {
     persistSession: true,
     autoRefreshToken: true,
     detectSessionInUrl: true,
-    flowType: 'implicit'
+    flowType: 'pkce'
   },
   global: { headers: { 'X-Client-Info': 'jumantik-coordinator-pwa/1.0.0' } }
 });
@@ -143,6 +143,12 @@ async function getPerformance(period = 'bulan_ini') { return rpc('koor_kinerja',
 
 export const supabaseAdapter = {
   auth: {
+    async checkNik(nik) {
+      const value = String(nik || '').trim();
+      if (!/^\d{16}$/.test(value)) throw new Error('NIK harus terdiri dari tepat 16 digit angka.');
+      const eligible = await rpc('koordinator_cek_nik', { p_nik: value });
+      return { ok: !!eligible?.ok, message: eligible?.message || (eligible?.ok ? 'NIK terdaftar.' : 'NIK tidak terdaftar atau sudah diaktivasi.') };
+    },
     async login({ email, password }) {
       const identity = String(email || '').trim().toLowerCase();
       if (!/^\S+@\S+\.\S+$/.test(identity)) throw new Error('Masukkan email yang digunakan saat aktivasi.');
@@ -169,8 +175,8 @@ export const supabaseAdapter = {
       if (!/^(0|\+?62)8[0-9]{7,11}$/.test(hp)) throw new Error('Nomor HP tidak valid.');
       if (alamat.length < 5 || alamat.length > 300) throw new Error('Alamat minimal 5 karakter.');
       if (password.length < 8 || password.length > 72) throw new Error('Password harus 8-72 karakter.');
-      const eligible = await rpc('koordinator_cek_nik', { p_nik: nik });
-      if (!eligible?.ok) throw new Error('NIK tidak terdaftar atau sudah diaktivasi. Hubungi administrator.');
+      const eligible = await this.checkNik(nik);
+      if (!eligible?.ok) throw new Error(eligible.message || 'NIK tidak terdaftar atau sudah diaktivasi. Hubungi administrator.');
       await supabase.auth.signOut();
       savePendingActivation({ nik, nama, hp, alamat, email });
       const { data, error } = await supabase.auth.signUp({ email, password, options: { data: { nik }, emailRedirectTo: `${window.location.origin}${window.location.pathname}` } });
@@ -204,6 +210,7 @@ export const supabaseAdapter = {
         return await currentProfile();
       } catch (e) {
         console.warn('Koordinator belum dapat dipulihkan:', e.message);
+        await supabase.auth.signOut().catch(() => {});
         return null;
       }
     },
@@ -266,6 +273,52 @@ export const supabaseAdapter = {
   },
   async getActivities() { return flattenTasks(await getTasks()); },
   async getPerformance(period = 'bulan_ini') { return getPerformance(period); },
+  async getChats() {
+    const { data: authData, error: authError } = await supabase.auth.getUser();
+    if (authError || !authData?.user) throw new Error('Sesi login tidak ditemukan. Silakan masuk kembali.');
+    const uid = authData.user.id;
+    const [contacts, messageResult] = await Promise.all([
+      this.listCadres({ status: 'Aktif' }),
+      supabase.from('pesan').select('id,dari,ke,teks,dibuat_at,dibaca_at,pengirim:profiles!pesan_dari_fkey(nama,role),penerima:profiles!pesan_ke_fkey(nama,role)').or(`dari.eq.${uid},ke.eq.${uid}`).order('dibuat_at', { ascending: false }).limit(300)
+    ]);
+    if (messageResult.error) throw new Error(normalizeError(messageResult.error));
+    const byId = new Map(contacts.map(c => [String(c.id), c]));
+    const grouped = new Map();
+    for (const m of asArray(messageResult.data)) {
+      const otherId = String(m.dari === uid ? m.ke : m.dari);
+      const fallback = byId.get(otherId);
+      const peer = m.dari === uid ? m.penerima : m.pengirim;
+      if (!grouped.has(otherId)) grouped.set(otherId, { id: otherId, name: peer?.nama || fallback?.name || 'Pengguna', role: peer?.role || (fallback ? 'kader' : 'pengguna'), last: m.teks, time: m.dibuat_at, unread: 0, messages: [] });
+      const chat = grouped.get(otherId);
+      chat.messages.push({ id: m.id, from: String(m.dari), to: String(m.ke), text: m.teks, time: m.dibuat_at, readAt: m.dibaca_at });
+      if (m.ke === uid && !m.dibaca_at) chat.unread++;
+    }
+    for (const c of contacts) if (!grouped.has(String(c.id))) grouped.set(String(c.id), { id: String(c.id), name: c.name, role: 'kader', last: 'Mulai percakapan', time: null, unread: 0, messages: [] });
+    return [...grouped.values()].sort((a,b) => new Date(b.time || 0) - new Date(a.time || 0));
+  },
+  async getChatMessages(peerId) {
+    const { data: authData, error: authError } = await supabase.auth.getUser();
+    if (authError || !authData?.user) throw new Error('Sesi login tidak ditemukan.');
+    const uid = authData.user.id;
+    const { data, error } = await supabase.from('pesan').select('id,dari,ke,teks,dibuat_at,dibaca_at').or(`and(dari.eq.${uid},ke.eq.${peerId}),and(dari.eq.${peerId},ke.eq.${uid})`).order('dibuat_at', { ascending: true }).limit(500);
+    if (error) throw new Error(normalizeError(error));
+    const unread = asArray(data).filter(m => m.ke === uid && !m.dibaca_at).map(m => m.id);
+    if (unread.length) {
+      const { error: readError } = await supabase.from('pesan').update({ dibaca_at: new Date().toISOString() }).in('id', unread);
+      if (readError) console.warn('Penanda pesan dibaca gagal:', readError.message);
+    }
+    return asArray(data).map(m => ({ id: m.id, mine: String(m.dari) === uid, text: m.teks, time: m.dibuat_at }));
+  },
+  async sendChatMessage(peerId, text) {
+    const message = String(text || '').trim();
+    if (!message) throw new Error('Pesan tidak boleh kosong.');
+    if (message.length > 4000) throw new Error('Pesan maksimal 4.000 karakter.');
+    const { data: authData, error: authError } = await supabase.auth.getUser();
+    if (authError || !authData?.user) throw new Error('Sesi login tidak ditemukan.');
+    const { error } = await supabase.from('pesan').insert({ dari: authData.user.id, ke: peerId, teks: message });
+    if (error) throw new Error(normalizeError(error));
+    return true;
+  },
   async getProfile() { return currentProfile(); },
   async updateProfile(payload) {
     const phone = String(payload.phone || payload.telepon || '').trim();

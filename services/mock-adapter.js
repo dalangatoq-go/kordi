@@ -24,6 +24,12 @@ function load(){try{const saved=localStorage.getItem('jw_coordinator_demo_v1');s
 function save(){localStorage.setItem('jw_coordinator_demo_v1',JSON.stringify(state))}
 load();
 export const mockAdapter={
+ auth:{
+  async login({email,password}){await wait(500);if(String(email).toLowerCase()!=='koordinator@jumantik.demo'||password!=='Jumantik123!')throw new Error('Email atau password demo tidak sesuai.');return {user:clone(state.coordinator),mode:'demo'}},
+  async checkNik(nik){await wait(450);if(!/^\d{16}$/.test(String(nik||'')))throw new Error('NIK harus terdiri dari tepat 16 digit angka.');if(nik!=='3172010909980009')return {ok:false,message:'NIK tidak ditemukan pada daftar NIK yang didaftarkan Admin atau sudah pernah diaktivasi.'};return {ok:true,message:'NIK ditemukan pada daftar Admin untuk wilayah RW 012.'}},
+  async activate(payload){await wait(450);if(payload.nik!=='3172010909980009')throw new Error('NIK tidak lagi memenuhi syarat aktivasi.');return {user:{...clone(state.coordinator),nama:payload.nama,nik:payload.nik,email:payload.email,phone:payload.hp,alamat:payload.alamat,region:state.coordinator.region},activated:true,mode:'mock'}},
+  async completeActivation(){return {user:clone(state.coordinator),activated:true,mode:'mock'}},
+ },
  async login({email,password}){await wait(500);if(email.toLowerCase()!=='koordinator@jumantik.demo'||password!=='Jumantik123!')throw new Error('Email atau password demo tidak sesuai.');return {user:clone(state.coordinator),mode:'demo'}},
  async activateInvitation({code,nik}){await wait(400);if(code.trim().toUpperCase()!=='JWK-2026-DEMO')throw new Error('Kode undangan tidak ditemukan atau tidak valid.');if(!/^\d{16}$/.test(nik))throw new Error('NIK harus terdiri dari 16 digit.');return {verified:true,message:'Undangan demo terverifikasi. Aktivasi akun produksi memerlukan validasi backend Admin.'}},
  async getDashboard(){await wait();const c=state.cadres;return {total:c.length,active:c.filter(x=>x.status==='Aktif').length,pending:c.filter(x=>x.activation!=='Aktif').length,inactive:c.filter(x=>x.status==='Tidak aktif').length,activities:c.reduce((n,x)=>n+x.activities,0),houses:c.reduce((n,x)=>n+x.houses,0),positive:c.reduce((n,x)=>n+x.positive,0),reports:state.activities.length,tasks:3,weekly:[{label:'Sen',houses:25,reports:3},{label:'Sel',houses:34,reports:4},{label:'Rab',houses:29,reports:3},{label:'Kam',houses:41,reports:5},{label:'Jum',houses:38,reports:4},{label:'Sab',houses:21,reports:2},{label:'Min',houses:12,reports:1}]};},
