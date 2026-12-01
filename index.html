@@ -3,7 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#0d6256">
+  <meta name="theme-color" content="#12c5cf">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="format-detection" content="telephone=no">
   <meta name="description" content="Portal Koordinator Jumantik Warakas">
   <title>Portal Koordinator · Jumantik Warakas</title>
   <link rel="manifest" href="manifest.webmanifest">
@@ -36,18 +39,29 @@
         <button class="back-link" id="backToLogin">← Kembali ke login</button>
         <div class="eyebrow">AKTIVASI AKUN</div><h1>Aktifkan akses<br><em>koordinator.</em></h1>
         <p class="auth-desc">Akun hanya dapat diaktifkan jika NIK sudah didaftarkan Admin pada wilayah koordinator.</p>
+        <div class="activation-progress"><span class="step-dot active" id="activationStepDot1">1</span><i></i><span class="step-dot" id="activationStepDot2">2</span><small id="activationStepLabel">Verifikasi NIK · Aktivasi akun</small></div>
         <form id="activationForm" class="auth-card">
-          <label>NIK koordinator<input id="activationNik" inputmode="numeric" maxlength="16" autocomplete="off" placeholder="16 digit NIK terdaftar" required></label>
-          <label>Nama lengkap<input id="activationName" autocomplete="name" maxlength="100" placeholder="Nama sesuai identitas" required></label>
-          <label>Email aktif<input id="activationEmail" type="email" autocomplete="email" placeholder="Email untuk menerima kode OTP" required></label>
-          <label>Nomor HP<input id="activationPhone" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="08xxxxxxxxxx" required></label>
-          <label>Alamat<input id="activationAddress" autocomplete="street-address" maxlength="300" placeholder="Alamat tempat tinggal" required></label>
-          <label>Password baru<input id="activationPassword" type="password" autocomplete="new-password" minlength="8" maxlength="72" placeholder="Minimal 8 karakter" required></label>
-          <label id="activationOtpWrap" class="hidden">Kode OTP email<input id="activationOtp" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="Masukkan kode dari email"></label>
-          <p id="activationError" class="form-error" role="alert"></p>
-          <button class="primary-btn full" type="submit">Aktifkan akun <span>→</span></button>
+          <section id="activationNikStep">
+            <div class="activation-step-title"><b>Verifikasi identitas</b><small>Masukkan NIK yang sebelumnya didaftarkan Admin untuk akun Koordinator.</small></div>
+            <label>NIK terdaftar<input id="activationNik" inputmode="numeric" maxlength="16" autocomplete="off" placeholder="Masukkan 16 digit NIK" required></label>
+            <p id="activationError" class="form-error" role="alert"></p>
+            <button class="primary-btn full" type="button" id="checkCoordinatorNik">Periksa NIK <span>→</span></button>
+            <div class="activation-hint">NIK akan dicocokkan dengan data pendaftaran Admin. Anda tidak dapat melanjutkan jika NIK tidak terdaftar atau sudah digunakan.</div>
+          </section>
+          <section id="activationDetailsStep" class="hidden">
+            <div class="verified-banner"><span>✓</span><div><b>NIK berhasil diverifikasi</b><small id="verifiedNikText">NIK terdaftar pada sistem Admin</small></div></div>
+            <div class="activation-step-title"><b>Lengkapi aktivasi akun</b><small>Isi data akun untuk menyelesaikan aktivasi Koordinator.</small></div>
+            <label>Nama lengkap<input id="activationName" autocomplete="name" maxlength="100" placeholder="Nama sesuai identitas" required></label>
+            <label>Email aktif<input id="activationEmail" type="email" autocomplete="email" placeholder="Email untuk verifikasi akun" required></label>
+            <label>Nomor HP<input id="activationPhone" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="08xxxxxxxxxx" required></label>
+            <label>Alamat<input id="activationAddress" autocomplete="street-address" maxlength="300" placeholder="Alamat tempat tinggal" required></label>
+            <label>Password baru<input id="activationPassword" type="password" autocomplete="new-password" minlength="8" maxlength="72" placeholder="Minimal 8 karakter" required></label>
+            <label id="activationOtpWrap" class="hidden">Kode OTP email<input id="activationOtp" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="Masukkan kode dari email"></label>
+            <p id="activationDetailsError" class="form-error" role="alert"></p>
+            <div class="activation-actions"><button type="button" class="secondary-btn" id="changeActivationNik">Ganti NIK</button><button class="primary-btn" type="submit">Aktifkan akun <span>→</span></button></div>
+          </section>
         </form>
-        <div class="notice-box">NIK, nama, dan wilayah akan dicocokkan dengan penetapan Admin. Setelah aktivasi berhasil, masuk menggunakan email dan password yang dibuat di sini. Aktivasi memerlukan verifikasi OTP email.</div>
+        <div class="notice-box">Akses Koordinator hanya diberikan kepada NIK yang sudah didaftarkan Admin. Wilayah penugasan mengikuti data penetapan Admin.</div>
       </div>
       <div class="auth-footer">Jumantik Warakas <span>•</span> Aktivasi akun</div>
     </section>
@@ -61,20 +75,22 @@
           <button class="nav-item" data-page="kaders"><span>♙</span> Data kader <i id="navKaderCount">8</i></button>
           <button class="nav-item" data-page="monitoring"><span>◷</span> Monitoring</button>
           <button class="nav-item" data-page="reports"><span>▤</span> Laporan kegiatan</button>
+          <button class="nav-item" data-page="chat"><span>✉</span> Obrolan</button>
           <button class="nav-item" data-page="profile"><span>◎</span> Profil koordinator</button>
         </nav>
         <div class="side-bottom"><div class="side-user"><div class="avatar avatar-teal" id="sideAvatar">DL</div><div><b id="sideName">Dewi Lestari</b><small>Koordinator wilayah</small></div><button id="logoutButton" title="Keluar" aria-label="Keluar">↪</button></div><div class="side-version">Jumantik Warakas <span>Frontend preview</span></div></div>
       </aside>
       <main class="main-area">
-        <header class="topbar"><button id="menuToggle" class="icon-btn mobile-menu" aria-label="Buka navigasi">☰</button><div class="topbar-title"><small id="breadcrumb">PORTAL KOORDINATOR</small><b id="pageTitle">Ringkasan wilayah</b></div><div class="topbar-actions"><span class="preview-pill"><i></i> DEMO DATA</span><button class="icon-btn" id="topProfile" aria-label="Profil">◎</button></div></header>
+        <header class="topbar"><button id="menuToggle" class="icon-btn mobile-menu" aria-label="Buka navigasi">☰</button><div class="topbar-title"><small id="breadcrumb">PORTAL KOORDINATOR</small><b id="pageTitle">Ringkasan wilayah</b></div><div class="topbar-actions"><span class="preview-pill"><i></i> LIVE</span><button class="icon-btn" id="topProfile" aria-label="Profil">◎</button></div></header>
         <div id="pageContent" class="page-content"></div>
-        <nav class="mobile-nav" aria-label="Navigasi bawah"><button class="active" data-page="dashboard"><span>▦</span><small>Ringkasan</small></button><button data-page="kaders"><span>♙</span><small>Kader</small></button><button data-page="monitoring"><span>◷</span><small>Monitor</small></button><button data-page="reports"><span>▤</span><small>Laporan</small></button><button data-page="profile"><span>◎</span><small>Profil</small></button></nav>
+        <nav class="mobile-nav" aria-label="Navigasi bawah"><button class="active" data-page="dashboard"><span>⌂</span><small>Beranda</small></button><button data-page="kaders"><span>♙</span><small>Kader</small></button><button data-page="monitoring"><span>◷</span><small>Monitor</small></button><button data-page="reports"><span>▤</span><small>Laporan</small></button><button data-page="chat"><span>✉</span><small>Obrolan</small></button></nav>
       </main>
     </section>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <div id="modalRoot"></div>
-  <script>window.JW_COORDINATOR_CONFIG={mode:"mock"};</script>
+  <script>window.JW_COORDINATOR_CONFIG={mode:"supabase"};</script>
   <script type="module" src="coordinator.js"></script>
+  <script src="pwa-prompts.js"></script>
 </body>
 </html>
