@@ -1,120 +1,75 @@
-/* Official PWA installation + explicit, optional notification permission flow. */
+/* Jumantik Coordinator PWA: browser-native install and optional notification permission. */
 (() => {
   const $ = (s) => document.querySelector(s);
-  const notifyToast = (message) => { const el = $('#toast'); if (el) { el.textContent = message; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 2600); } }
-  const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-  let deferredInstallPrompt = null;
-  let installDialogShown = false;
-  let permissionDialogShown = false;
-
+  const KEY = 'jw-coordinator-installed-v2';
+  const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches || window.navigator.standalone === true;
+  const isInstalled = () => isStandalone() || localStorage.getItem(KEY) === '1';
+  const toast = (message) => { const el = $('#toast'); if (!el) return; el.textContent = message; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 2600); };
+  let deferredInstallPrompt = null, permissionDialogShown = false;
   const style = document.createElement('style');
   style.textContent = `
-  .pwa-action{position:fixed;z-index:80;right:16px;bottom:calc(78px + env(safe-area-inset-bottom));border:0;border-radius:999px;padding:12px 16px;background:#ef548d;color:#fff;font:800 12px system-ui;box-shadow:0 8px 24px #163f4630;display:flex;align-items:center;gap:8px;cursor:pointer}
-  @media(min-width:701px){.pwa-action{bottom:20px;right:22px}}
-  .pwa-overlay{position:fixed;inset:0;z-index:120;background:#092e34a6;backdrop-filter:blur(5px);display:grid;place-items:center;padding:18px;}
-  .pwa-dialog{width:min(100%,410px);background:#fff;border-radius:22px;padding:24px 21px 19px;box-shadow:0 24px 80px #062b3155;color:#244247;animation:pwaIn .2s ease-out;max-height:min(88dvh,700px);overflow:auto}
-  @keyframes pwaIn{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
-  .pwa-symbol{width:54px;height:54px;border-radius:17px;background:#e5fbfc;color:#079eaa;display:grid;place-items:center;font-size:25px;margin-bottom:15px}
-  .pwa-dialog h2{font:850 20px/1.2 system-ui;margin:0 0 8px;color:#203f44}.pwa-dialog p{font:13px/1.55 system-ui;color:#698084;margin:0 0 16px}
-  .pwa-steps{background:#f4fafb;border:1px solid #e5f0f1;border-radius:13px;padding:12px 14px;margin:12px 0 17px;font:12px/1.65 system-ui;color:#49666b}
-  .pwa-steps b{color:#27484d}.pwa-btn{width:100%;min-height:46px;border:0;border-radius:12px;background:#ef548d;color:white;font:800 13px system-ui;margin-top:8px;cursor:pointer}.pwa-btn.alt{background:#eaf7f8;color:#167f88}.pwa-btn:disabled{opacity:.55;cursor:wait}.pwa-close{border:0;background:transparent;color:#7a9296;font:700 12px system-ui;padding:12px;width:100%;cursor:pointer}
-  .pwa-status{font:12px/1.5 system-ui;padding:10px 12px;border-radius:10px;background:#f4fafb;color:#557277;margin:12px 0}
-  `;
-  document.head.append(style);
-
-  const openDialog = (kind, content) => {
+  .pwa-action{position:fixed;z-index:80;right:16px;bottom:calc(82px + env(safe-area-inset-bottom));border:0;border-radius:999px;padding:13px 18px;background:#ef548d;color:#fff;font:800 14px/1.2 system-ui;box-shadow:0 10px 28px #163f4630;display:flex;align-items:center;gap:10px;cursor:pointer}
+  .pwa-action[hidden]{display:none!important}.pwa-action svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  @media(min-width:701px){.pwa-action{bottom:22px;right:24px}}
+  .pwa-overlay{position:fixed;inset:0;z-index:120;background:#092e34b8;backdrop-filter:blur(8px);display:grid;place-items:center;padding:20px}
+  .pwa-dialog{width:min(100%,420px);background:#fff;border:1px solid #e4f0f0;border-radius:26px;padding:26px 23px 20px;box-shadow:0 28px 90px #062b315c;color:#244247;animation:pwaIn .22s ease-out;max-height:min(88dvh,720px);overflow:auto}
+  @keyframes pwaIn{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:none}}
+  .pwa-symbol{width:62px;height:62px;border-radius:19px;background:#e8fbfc;display:grid;place-items:center;margin-bottom:17px;overflow:hidden}.pwa-symbol img{width:100%;height:100%;object-fit:cover}
+  .pwa-dialog h2{font:800 23px/1.2 Manrope,system-ui;margin:0 0 9px;color:#183b40;letter-spacing:-.03em}.pwa-dialog p{font:15px/1.6 system-ui;color:#698084;margin:0 0 16px}
+  .pwa-steps{background:#f4fafb;border:1px solid #e5f0f1;border-radius:15px;padding:14px 15px;margin:13px 0 18px;font:14px/1.7 system-ui;color:#49666b}.pwa-steps b{color:#27484d}
+  .pwa-btn{width:100%;min-height:52px;border:0;border-radius:14px;background:#ef548d;color:white;font:800 15px system-ui;margin-top:9px;cursor:pointer}.pwa-btn.alt{background:#eaf7f8;color:#167f88}.pwa-btn:disabled{opacity:.55;cursor:wait}.pwa-close{border:0;background:transparent;color:#7a9296;font:700 14px system-ui;padding:14px;width:100%;cursor:pointer}
+  .pwa-status{font:14px/1.55 system-ui;padding:12px 14px;border-radius:12px;background:#f4fafb;color:#557277;margin:13px 0}
+  `; document.head.append(style);
+  function openDialog(content) {
     document.querySelector('.pwa-overlay')?.remove();
-    const overlay = document.createElement('div');
-    overlay.className = 'pwa-overlay';
-    overlay.innerHTML = `<section class="pwa-dialog" role="dialog" aria-modal="true" aria-labelledby="pwaTitle">${content}</section>`;
-    document.body.append(overlay);
-    const close = () => overlay.remove();
-    overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
-    overlay.querySelector('[data-pwa-close]')?.addEventListener('click', close);
-    return { overlay, close };
-  };
-
-  const installButton = document.createElement('button');
-  installButton.type = 'button';
-  installButton.className = 'pwa-action';
-  installButton.innerHTML = '<span aria-hidden="true">⬇</span> Pasang aplikasi';
-  installButton.addEventListener('click', showInstallDialog);
-  document.body.append(installButton);
-
-  function showInstallDialog() {
-    if (isStandalone()) { installButton.hidden = true; return; }
-    installDialogShown = true;
-    const canPrompt = !!deferredInstallPrompt;
-    let steps = '';
-    if (!canPrompt) {
-      const ua = navigator.userAgent;
-      if (/iPhone|iPad|iPod/i.test(ua)) {
-        steps = '<div class="pwa-steps"><b>Instal di iPhone / iPad</b><br>1. Buka halaman ini melalui Safari.<br>2. Tekan tombol Bagikan.<br>3. Pilih “Add to Home Screen” / “Tambahkan ke Layar Utama”.<br>4. Tekan Tambahkan.</div>';
-      } else {
-        steps = '<div class="pwa-steps"><b>Instal melalui Chrome Android</b><br>1. Buka menu ⋮ di Chrome.<br>2. Pilih “Install app” atau “Tambahkan ke layar utama”.<br>3. Konfirmasi pemasangan.<br><br>Jika opsi belum tersedia, pastikan situs dibuka melalui HTTPS dan muat ulang halaman.</div>';
-      }
+    const overlay=document.createElement('div'); overlay.className='pwa-overlay';
+    overlay.innerHTML=`<section class="pwa-dialog" role="dialog" aria-modal="true" aria-labelledby="pwaTitle">${content}</section>`;
+    document.body.append(overlay); const close=()=>overlay.remove();
+    overlay.addEventListener('click',e=>{if(e.target===overlay)close()});
+    overlay.querySelector('[data-pwa-close]')?.addEventListener('click',close);
+    return {overlay,close};
+  }
+  const installButton=document.createElement('button'); installButton.type='button'; installButton.className='pwa-action'; installButton.hidden=true;
+  installButton.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></svg><span>Pasang aplikasi</span>';
+  installButton.addEventListener('click',showInstallDialog); document.body.append(installButton);
+  function refreshInstallVisibility(){installButton.hidden=isInstalled(); if(isInstalled())document.querySelector('.pwa-overlay[data-kind="install"]')?.remove();}
+  function showInstallDialog(){
+    if(isInstalled()){refreshInstallVisibility();return;}
+    const canPrompt=!!deferredInstallPrompt; let guide='';
+    if(!canPrompt){const ua=navigator.userAgent;guide=/iPhone|iPad|iPod/i.test(ua)
+      ?'<div class="pwa-steps"><b>Instal di iPhone / iPad</b><br>1. Buka halaman ini melalui Safari.<br>2. Tekan tombol Bagikan.<br>3. Pilih “Tambahkan ke Layar Utama”.<br>4. Konfirmasi Tambahkan.</div>'
+      :'<div class="pwa-steps"><b>Instal melalui Chrome Android</b><br>1. Buka menu ⋮ di Chrome.<br>2. Pilih “Install app” atau “Tambahkan ke layar utama”.<br>3. Konfirmasi pemasangan.<br><br>Jika pilihan belum tersedia, situs perlu HTTPS dan memenuhi syarat instalasi browser.</div>';
     }
-    const dlg = openDialog('install', `<div class="pwa-symbol">▣</div><h2 id="pwaTitle">Pasang Jumantik Koordinator</h2><p>Akses portal lebih cepat dari layar utama perangkat, dengan tampilan seperti aplikasi.</p>${canPrompt ? '<div class="pwa-status">Perangkat mendukung pemasangan aplikasi melalui browser.</div>' : steps}<button class="pwa-btn" id="pwaInstallConfirm">${canPrompt ? 'Pasang ke perangkat' : 'Mengerti'}</button><button class="pwa-close" data-pwa-close>Nanti saja</button>`);
-    dlg.overlay.querySelector('#pwaInstallConfirm').addEventListener('click', async () => {
-      if (!deferredInstallPrompt) { dlg.close(); return; }
-      const btn = dlg.overlay.querySelector('#pwaInstallConfirm');
-      btn.disabled = true; btn.textContent = 'Menunggu konfirmasi…';
-      try {
-        deferredInstallPrompt.prompt();
-        const choice = await deferredInstallPrompt.userChoice;
-        if (choice?.outcome === 'accepted') { dlg.close(); installButton.hidden = true; }
-        else { btn.disabled = false; btn.textContent = 'Coba pasang lagi'; }
-      } catch { btn.disabled = false; btn.textContent = 'Coba pasang lagi'; }
-      deferredInstallPrompt = null;
+    const dlg=openDialog(`<div class="pwa-symbol"><img src="icons/icon-192.png" alt=""></div><h2 id="pwaTitle">Jumantik Koordinator</h2><p>Tambahkan aplikasi ke layar utama agar portal lebih cepat dibuka dengan pengalaman seperti aplikasi native.</p>${canPrompt?'<div class="pwa-status">Browser telah menyediakan pemasangan resmi untuk perangkat ini.</div>':guide}<button class="pwa-btn" id="pwaInstallConfirm">${canPrompt?'Pasang ke perangkat':'Mengerti'}</button><button class="pwa-close" data-pwa-close>Nanti saja</button>`);
+    dlg.overlay.dataset.kind='install';
+    dlg.overlay.querySelector('#pwaInstallConfirm').addEventListener('click',async()=>{
+      if(!deferredInstallPrompt){dlg.close();return;}
+      const btn=dlg.overlay.querySelector('#pwaInstallConfirm');btn.disabled=true;btn.textContent='Menunggu konfirmasi…';
+      try{const promptEvent=deferredInstallPrompt;deferredInstallPrompt=null;await promptEvent.prompt();const choice=await promptEvent.userChoice;
+        if(choice?.outcome==='accepted'){localStorage.setItem(KEY,'1');dlg.close();refreshInstallVisibility();}
+        else{btn.disabled=false;btn.textContent='Pemasangan belum dipilih';}
+      }catch{btn.disabled=false;btn.textContent='Coba pasang lagi';}
     });
   }
-
-  window.addEventListener('beforeinstallprompt', event => {
-    event.preventDefault();
-    deferredInstallPrompt = event;
-    installButton.hidden = false;
-    if (!installDialogShown && !isStandalone()) showInstallDialog();
+  window.addEventListener('beforeinstallprompt',event=>{
+    if(isInstalled())return;event.preventDefault();deferredInstallPrompt=event;refreshInstallVisibility();showInstallDialog();
   });
-  window.addEventListener('appinstalled', () => {
-    deferredInstallPrompt = null;
-    installButton.hidden = true;
-    document.querySelector('.pwa-overlay')?.remove();
-  });
-  if (isStandalone()) installButton.hidden = true;
-  else window.addEventListener('load', () => setTimeout(() => { if (!installDialogShown && !isStandalone()) showInstallDialog(); }, 1300), { once:true });
-
-  function showPermissionDialog() {
-    if (permissionDialogShown || !('Notification' in window) || Notification.permission !== 'default') return;
-    permissionDialogShown = true;
-    let permissionState = 'Izin notifikasi belum diberikan.';
-    const dlg = openDialog('permission', `<div class="pwa-symbol">♧</div><h2 id="pwaTitle">Izin notifikasi perangkat</h2><p>Izinkan notifikasi agar perangkat dapat menampilkan pemberitahuan dari portal jika fitur pemberitahuan diaktifkan. Izin ini bersifat opsional dan dapat diubah kapan saja melalui pengaturan browser.</p><div class="pwa-status">Portal tidak meminta akses lokasi, kamera, mikrofon, atau kontak karena fitur saat ini tidak membutuhkannya.</div><button class="pwa-btn" id="pwaAllowNotifications">Izinkan notifikasi</button><button class="pwa-btn alt" data-pwa-close>Lewati</button>`);
-    dlg.overlay.querySelector('#pwaAllowNotifications').addEventListener('click', async e => {
-      const btn = e.currentTarget; btn.disabled = true; btn.textContent = 'Meminta izin…';
-      try {
-        const result = await Notification.requestPermission();
-        if (result === 'granted') {
-          const reg = await navigator.serviceWorker?.ready;
-          if (reg?.showNotification) await reg.showNotification('Jumantik Koordinator', { body:'Notifikasi perangkat berhasil diaktifkan.', icon:'./icons/icon-192.png', badge:'./icons/icon-192.png', tag:'jw-permission-test' });
-          permissionState = 'Izin notifikasi diberikan.';
-          dlg.close();
-          notifyToast('Izin notifikasi berhasil diaktifkan.');
-        } else {
-          permissionState = result === 'denied' ? 'Izin ditolak. Ubah melalui pengaturan situs pada browser.' : 'Izin belum diberikan.';
-          dlg.overlay.querySelector('.pwa-status').textContent = permissionState;
-          btn.textContent = 'Izin tidak diberikan';
-          btn.disabled = true;
-        }
-      } catch {
-        dlg.overlay.querySelector('.pwa-status').textContent = 'Browser tidak dapat meminta izin saat ini. Pastikan portal dibuka melalui HTTPS.';
-        btn.disabled = false; btn.textContent = 'Coba lagi';
-      }
+  window.addEventListener('appinstalled',()=>{localStorage.setItem(KEY,'1');deferredInstallPrompt=null;document.querySelector('.pwa-overlay[data-kind="install"]')?.remove();refreshInstallVisibility();});
+  refreshInstallVisibility();
+  async function showPermissionDialog(){
+    if(permissionDialogShown||!('Notification'in window)||Notification.permission!=='default')return;
+    permissionDialogShown=true;
+    const dlg=openDialog(`<div class="pwa-symbol"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#079eaa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></div><h2 id="pwaTitle">Aktifkan notifikasi</h2><p>Notifikasi bersifat opsional. Jika diizinkan, portal dapat menampilkan pemberitahuan perangkat ketika fitur notifikasi digunakan.</p><div class="pwa-status">Tidak ada permintaan akses lokasi, kamera, mikrofon, atau kontak. Portal hanya meminta izin notifikasi.</div><button class="pwa-btn" id="pwaAllowNotifications">Izinkan notifikasi</button><button class="pwa-btn alt" data-pwa-close>Nanti saja</button>`);
+    dlg.overlay.dataset.kind='permission';
+    dlg.overlay.querySelector('#pwaAllowNotifications').addEventListener('click',async e=>{
+      const btn=e.currentTarget;btn.disabled=true;btn.textContent='Meminta izin…';
+      try{const result=await Notification.requestPermission();if(result==='granted'){
+        const reg=await navigator.serviceWorker?.ready;if(reg?.showNotification)await reg.showNotification('Jumantik Koordinator',{body:'Notifikasi perangkat berhasil diaktifkan.',icon:'./icons/icon-192.png',badge:'./icons/monochrome-512.png',tag:'jw-permission-test'});
+        dlg.close();toast('Notifikasi berhasil diaktifkan.');
+      }else{dlg.overlay.querySelector('.pwa-status').textContent=result==='denied'?'Izin ditolak. Ubah melalui pengaturan situs pada browser.':'Izin belum diberikan.';btn.textContent='Izin tidak diberikan';btn.disabled=true;}}
+      catch{dlg.overlay.querySelector('.pwa-status').textContent='Browser tidak dapat meminta izin saat ini. Pastikan portal dibuka melalui HTTPS.';btn.disabled=false;btn.textContent='Coba lagi';}
     });
   }
-  window.addEventListener('jumantik:portal-ready', () => {
-    if (localStorage.getItem('jw-permission-prompted') === '1') return;
-    localStorage.setItem('jw-permission-prompted','1');
-    setTimeout(showPermissionDialog, 700);
-  });
-  // Expose a manual entry point from settings or future UI.
-  window.JumantikPWA = { showInstallDialog, showPermissionDialog };
+  window.addEventListener('jumantik:portal-ready',()=>{if(localStorage.getItem('jw-permission-prompted-v2')==='1')return;localStorage.setItem('jw-permission-prompted-v2','1');setTimeout(showPermissionDialog,900)});
+  window.JumantikPWA={showInstallDialog,showPermissionDialog,isInstalled};
 })();

@@ -3,7 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#12c5cf">
+  <meta name="theme-color" content="#08b9c5">
+  <meta name="color-scheme" content="light">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Jumantik Koor">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="format-detection" content="telephone=no">
@@ -11,12 +15,14 @@
   <title>Portal Koordinator · Jumantik Warakas</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="coordinator.css">
-  <link rel="icon" href="icons/favicon-48.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="48x48" href="icons/favicon-48.png">
 </head>
 <body>
+  <div id="appSplash" class="app-splash" aria-label="Memuat Jumantik Koordinator"><img src="icons/icon-512.png" alt=""><b>JUMANTIK</b><span>PORTAL KOORDINATOR</span><i></i></div>
   <div id="app" class="app-shell">
     <section id="loginScreen" class="auth-screen">
-      <div class="auth-top"><div class="brand-mark">J<span>+</span></div><div class="brand-copy"><b>JUMANTIK</b><small>WARAKAS · PORTAL KOORDINATOR</small></div></div>
+      <div class="auth-top"><div class="brand-mark"><img src="icons/icon-192.png" alt="Logo Jumantik"></div><div class="brand-copy"><b>JUMANTIK</b><small>WARAKAS · PORTAL KOORDINATOR</small></div></div>
       <div class="auth-content">
         <div class="eyebrow">PORTAL KOORDINATOR</div>
         <h1>Kelola wilayah,<br><em>lindungi warga.</em></h1>
@@ -34,7 +40,7 @@
     </section>
 
     <section id="activationScreen" class="auth-screen hidden">
-      <div class="auth-top"><div class="brand-mark">J<span>+</span></div><div class="brand-copy"><b>JUMANTIK</b><small>AKTIVASI KOORDINATOR</small></div></div>
+      <div class="auth-top"><div class="brand-mark"><img src="icons/icon-192.png" alt="Logo Jumantik"></div><div class="brand-copy"><b>JUMANTIK</b><small>AKTIVASI KOORDINATOR</small></div></div>
       <div class="auth-content activation-content">
         <button class="back-link" id="backToLogin">← Kembali ke login</button>
         <div class="eyebrow">AKTIVASI AKUN</div><h1>Aktifkan akses<br><em>koordinator.</em></h1>
@@ -68,22 +74,22 @@
 
     <section id="portal" class="portal hidden">
       <aside class="sidebar" id="sidebar">
-        <div class="side-brand"><div class="brand-mark small">J<span>+</span></div><div><b>JUMANTIK</b><small>PORTAL KOORDINATOR</small></div></div>
+        <div class="side-brand"><div class="brand-mark small"><img src="icons/icon-192.png" alt=""></div><div><b>JUMANTIK</b><small>PORTAL KOORDINATOR</small></div></div>
         <div class="side-region"><span class="region-icon">⌖</span><div><small>WILAYAH TANGGUNG JAWAB</small><b id="sideRegion">RW 012 · Warakas</b></div></div>
         <nav class="side-nav" aria-label="Navigasi utama">
-          <button class="nav-item active" data-page="dashboard"><span>▦</span> Ringkasan</button>
-          <button class="nav-item" data-page="kaders"><span>♙</span> Data kader <i id="navKaderCount">8</i></button>
-          <button class="nav-item" data-page="monitoring"><span>◷</span> Monitoring</button>
-          <button class="nav-item" data-page="reports"><span>▤</span> Laporan kegiatan</button>
-          <button class="nav-item" data-page="chat"><span>✉</span> Obrolan</button>
-          <button class="nav-item" data-page="profile"><span>◎</span> Profil koordinator</button>
+          <button class="nav-item active" data-page="dashboard"><span class="nav-glyph"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="11" width="7" height="10" rx="2"/><rect x="3" y="14" width="8" height="7" rx="2"/></svg></span> Ringkasan</button>
+          <button class="nav-item" data-page="kaders"><span class="nav-glyph"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.3"/><path d="M3 20c.4-3.5 2.4-5.3 6-5.3s5.6 1.8 6 5.3M17 8h4M19 6v4M17 15.5c2.2.4 3.5 1.9 4 4.5"/></svg></span> Data kader <i id="navKaderCount">8</i></button>
+          <button class="nav-item" data-page="monitoring"><span class="nav-glyph"><svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h17M8 15l3-4 3 2 5-7"/><circle cx="19" cy="6" r="1.5"/></svg></span> Monitoring</button>
+          <button class="nav-item" data-page="reports"><span class="nav-glyph"><svg viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7zM14 3v5h5M10 12h5M10 16h5"/></svg></span> Laporan kegiatan</button>
+          <button class="nav-item" data-page="chat"><span class="nav-glyph"><svg viewBox="0 0 24 24"><path d="M4 5.5h16v11H9l-5 3zM8 10h8M8 13h5"/></svg></span> Obrolan</button>
+          <button class="nav-item" data-page="profile"><span class="nav-glyph"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 21c.5-4.3 3-6.5 7.5-6.5s7 2.2 7.5 6.5"/></svg></span> Profil koordinator</button>
         </nav>
         <div class="side-bottom"><div class="side-user"><div class="avatar avatar-teal" id="sideAvatar">DL</div><div><b id="sideName">Dewi Lestari</b><small>Koordinator wilayah</small></div><button id="logoutButton" title="Keluar" aria-label="Keluar">↪</button></div><div class="side-version">Jumantik Warakas <span>Frontend preview</span></div></div>
       </aside>
       <main class="main-area">
         <header class="topbar"><button id="menuToggle" class="icon-btn mobile-menu" aria-label="Buka navigasi">☰</button><div class="topbar-title"><small id="breadcrumb">PORTAL KOORDINATOR</small><b id="pageTitle">Ringkasan wilayah</b></div><div class="topbar-actions"><span class="preview-pill"><i></i> LIVE</span><button class="icon-btn" id="topProfile" aria-label="Profil">◎</button></div></header>
         <div id="pageContent" class="page-content"></div>
-        <nav class="mobile-nav" aria-label="Navigasi bawah"><button class="active" data-page="dashboard"><span>⌂</span><small>Beranda</small></button><button data-page="kaders"><span>♙</span><small>Kader</small></button><button data-page="monitoring"><span>◷</span><small>Monitor</small></button><button data-page="reports"><span>▤</span><small>Laporan</small></button><button data-page="chat"><span>✉</span><small>Obrolan</small></button></nav>
+        <nav class="mobile-nav" aria-label="Navigasi bawah"><button class="active" data-page="dashboard"><span class="nav-glyph"><svg viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg></span><small>Beranda</small></button><button data-page="kaders"><span class="nav-glyph"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.3"/><path d="M3 20c.4-3.5 2.4-5.3 6-5.3s5.6 1.8 6 5.3M17 8h4M19 6v4"/></svg></span><small>Kader</small></button><button data-page="monitoring"><span class="nav-glyph"><svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h17M8 15l3-4 3 2 5-7"/></svg></span><small>Monitor</small></button><button data-page="reports"><span class="nav-glyph"><svg viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7zM14 3v5h5M10 12h5M10 16h5"/></svg></span><small>Laporan</small></button><button data-page="chat"><span class="nav-glyph"><svg viewBox="0 0 24 24"><path d="M4 5.5h16v11H9l-5 3zM8 10h8M8 13h5"/></svg></span><small>Obrolan</small></button></nav>
       </main>
     </section>
   </div>

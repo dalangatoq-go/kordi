@@ -54,3 +54,19 @@ Koordinator juga dapat mengoreksi atau membatalkan pendaftaran yang belum diakti
 - Jika diizinkan, service worker menampilkan satu notifikasi uji agar pengguna dapat memastikan izin perangkat bekerja. Ini menguji izin notifikasi lokal; notifikasi push jarak jauh tetap memerlukan konfigurasi push server dan subscription.
 - Portal tidak meminta izin lokasi, kamera, mikrofon, atau kontak karena fitur yang ada tidak memerlukannya.
 - Instalasi dan notifikasi membutuhkan secure context (HTTPS; `localhost` untuk pengembangan). Pilihan pemasangan tetap mengikuti kelayakan yang ditentukan Chrome/Safari.
+
+
+## Identitas aplikasi, splash, dan instalasi (revisi v2)
+
+- Ikon launcher, maskable, favicon, dan Apple Touch Icon menggunakan emblem yang sama dengan PWA Kader; hanya latar indigo disesuaikan menjadi gradasi cyan/teal Koordinator.
+- Manifest menetapkan `background_color` dan `theme_color` yang serasi agar splash sistem Android/Chrome memakai warna identitas Koordinator. Situs tidak dapat menggambar splash sistem browser secara langsung; browser membangunnya dari manifest dan ikon aplikasi.
+- Layar pembuka internal memakai logo yang sama dan ditutup setelah pemulihan sesi selesai, dengan batas waktu pengaman.
+- Popup instalasi tidak ditampilkan otomatis saat halaman dimuat. Popup baru muncul jika browser mengirim `beforeinstallprompt` dan aplikasi belum terdeteksi terpasang. Status `appinstalled` disimpan; mode standalone/fullscreen juga menyembunyikan tombol dan popup. Jika browser tidak mendukung prompt native, petunjuk manual hanya muncul saat pengguna menekan tombol Pasang aplikasi.
+- Service worker memakai cache baru `jw-coordinator-shell-v6` dan mem-precache seluruh varian ikon.
+- Ukuran teks utama, navigasi, label, tombol, dan konten mobile dinaikkan agar lebih terbaca.
+
+## Catatan audit Beranda lintas-role
+
+PWA Kader yang ditinjau mempunyai UI feed sosial (postingan, foto, reaksi, komentar). Namun pada berkas konfigurasi yang diunggah, `API_BASE_URL` masih kosong dan `Api()` memilih adapter `Mock` kecuali mode `rest`; karena itu feed yang terlihat pada paket Kader tersebut belum terbukti memakai backend sosial bersama yang dapat dipakai akun Koordinator. PWA Koordinator saat ini memiliki RPC Supabase untuk data kader, monitoring, laporan, dan obrolan, tetapi tidak ditemukan kontrak/API feed sosial lintas-role pada paket yang diperiksa.
+
+Agar feed Koordinator benar-benar berbagi postingan, foto, reaksi, dan komentar dengan Kader (bukan sekadar meniru tampilannya atau menyimpan data lokal), backend feed bersama perlu disediakan/dikonfirmasi terlebih dahulu. Revisi ini tidak membuat interaksi sosial palsu dan tidak mengubah data Supabase yang ada.
