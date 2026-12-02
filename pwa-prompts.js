@@ -2,13 +2,15 @@
 (() => {
   const $ = (s) => document.querySelector(s);
   const KEY = 'jw-coordinator-installed-v2';
-  const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches || window.navigator.standalone === true;
+  const MODES = ['standalone', 'fullscreen', 'minimal-ui', 'window-controls-overlay'];
+  const isStandalone = () => MODES.some((m) => window.matchMedia(`(display-mode: ${m})`).matches) || window.navigator.standalone === true || new URLSearchParams(location.search).get('source') === 'pwa' || sessionStorage.getItem('jw-launched-as-app') === '1';
+  if (new URLSearchParams(location.search).get('source') === 'pwa') sessionStorage.setItem('jw-launched-as-app', '1');
   const isInstalled = () => isStandalone() || localStorage.getItem(KEY) === '1';
   const toast = (message) => { const el = $('#toast'); if (!el) return; el.textContent = message; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 2600); };
   let deferredInstallPrompt = null, permissionDialogShown = false;
   const style = document.createElement('style');
   style.textContent = `
-  .pwa-action{position:fixed;z-index:80;right:16px;bottom:calc(82px + env(safe-area-inset-bottom));border:0;border-radius:999px;padding:13px 18px;background:#ef548d;color:#fff;font:800 14px/1.2 system-ui;box-shadow:0 10px 28px #163f4630;display:flex;align-items:center;gap:10px;cursor:pointer}
+  .pwa-action{position:fixed;z-index:80;right:16px;bottom:calc(112px + env(safe-area-inset-bottom));border:0;border-radius:999px;padding:13px 18px;background:#ef548d;color:#fff;font:800 14px/1.2 system-ui;box-shadow:0 10px 28px #163f4630;display:flex;align-items:center;gap:10px;cursor:pointer}
   .pwa-action[hidden]{display:none!important}.pwa-action svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   @media(min-width:701px){.pwa-action{bottom:22px;right:24px}}
   .pwa-overlay{position:fixed;inset:0;z-index:120;background:#092e34b8;backdrop-filter:blur(8px);display:grid;place-items:center;padding:20px}
@@ -56,6 +58,7 @@
   });
   window.addEventListener('appinstalled',()=>{localStorage.setItem(KEY,'1');deferredInstallPrompt=null;document.querySelector('.pwa-overlay[data-kind="install"]')?.remove();refreshInstallVisibility();});
   refreshInstallVisibility();
+  MODES.forEach((m) => window.matchMedia(`(display-mode: ${m})`).addEventListener?.('change', refreshInstallVisibility));
   async function showPermissionDialog(){
     if(permissionDialogShown||!('Notification'in window)||Notification.permission!=='default')return;
     permissionDialogShown=true;
