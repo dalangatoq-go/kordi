@@ -38,6 +38,8 @@ function normalizeError(error) {
   if (/Invalid login credentials|invalid_credentials/i.test(msg)) return 'Email atau password tidak sesuai.';
   if (/JWT expired|session.*expired/i.test(msg)) return 'Sesi telah berakhir. Silakan masuk kembali.';
   if (/NIK sudah terdaftar/i.test(msg)) return 'NIK sudah terdaftar.';
+  if (/rate limit|over_email_send_rate_limit|too many/i.test(msg)) return 'Terlalu banyak percobaan. Tunggu beberapa menit lalu coba lagi.';
+  if (/already registered|already been registered/i.test(msg)) return 'Email ini sudah terdaftar. Gunakan email lain atau masuk.';
   if (/Tidak berwenang|permission denied/i.test(msg)) return 'Akses ditolak. Pastikan akun dan wilayah Anda aktif.';
   return msg;
 }
@@ -179,21 +181,28 @@ export const supabaseAdapter = {
       if (!eligible?.ok) throw new Error(eligible.message || 'NIK tidak terdaftar atau sudah diaktivasi. Hubungi administrator.');
       await supabase.auth.signOut();
       savePendingActivation({ nik, nama, hp, alamat, email });
-      const { data, error } = await supabase.auth.signUp({ email, password, options: { data: { nik }, emailRedirectTo: `${window.location.origin}${window.location.pathname}` } });
+      let { data, error } = await supabase.auth.signUp({ email, password, options: { data: { nik } } });
+      if (error && /already registered|already been registered/i.test(error.message || '')) {
+        // Aktivasi sebelumnya terputus di tengah jalan: email sudah dibuat, coba lanjutkan dengan password yang sama.
+        const login = await supabase.auth.signInWithPassword({ email, password });
+        if (login.error) { clearPendingActivation(); throw new Error('Email ini sudah terdaftar. Gunakan email lain atau masuk.'); }
+        data = login.data; error = null;
+      }
       if (error) { clearPendingActivation(); throw new Error(normalizeError(error)); }
-      if (!data?.session) return { requiresEmailConfirm: true, email };
-      return this.completeActivation({});
+      if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) { clearPendingActivation(); throw new Error('Email ini sudah terdaftar. Gunakan email lain atau masuk.'); }
+      if (!data?.session) {
+        // "Confirm email" masih aktif di Supabase sehingga sesi tidak langsung dibuat.
+        clearPendingActivation();
+        console.warn('Aktivasi dihentikan: matikan "Confirm email" di Supabase Auth > Sign In / Providers > Email.');
+        throw new Error('Aktivasi belum bisa diselesaikan. Hubungi Admin.');
+      }
+      return this.completeActivation();
     },
-    async completeActivation({ otp } = {}) {
+    async completeActivation() {
       const p = readPendingActivation();
       if (!p) throw new Error('Data aktivasi tidak ditemukan. Silakan ulangi proses aktivasi.');
-      if (otp) {
-        const { error } = await supabase.auth.verifyOtp({ email: p.email, token: String(otp).trim(), type: 'email' });
-        if (error) throw new Error('Kode OTP tidak valid atau sudah kedaluwarsa.');
-      } else {
-        const { data } = await supabase.auth.getSession();
-        if (!data?.session) throw new Error('Verifikasi email belum selesai. Buka tautan verifikasi yang dikirim ke email Anda.');
-      }
+      const { data } = await supabase.auth.getSession();
+      if (!data?.session) throw new Error('Sesi tidak ditemukan. Silakan ulangi aktivasi.');
       const result = await rpc('koordinator_aktivasi', { p_nik: p.nik, p_nama: p.nama, p_alamat: p.alamat, p_hp: p.hp });
       clearPendingActivation();
       const user = await currentProfile();
@@ -204,7 +213,7 @@ export const supabaseAdapter = {
       if (error || !data?.session) return null;
       try {
         if (readPendingActivation()) {
-          const result = await this.completeActivation({});
+          const result = await this.completeActivation();
           return result.user;
         }
         return await currentProfile();
