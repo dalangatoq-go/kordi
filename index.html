@@ -8,6 +8,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@700;800&display=swap">
   <meta name="apple-mobile-web-app-title" content="Jumantik Koor">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -24,73 +25,64 @@
   <div id="appSplash" class="app-splash" aria-label="Memuat Jumantik Koordinator"><img src="icons/icon-512.png" alt=""><b>JUMANTIK</b><span>PORTAL KOORDINATOR</span><i></i></div>
   <div id="app" class="app-shell">
     <section id="loginScreen" class="auth-screen">
-      <div class="auth-top"><div class="brand-mark"><img src="icons/icon-192.png" alt="Logo Jumantik"></div><div class="brand-copy"><b>JUMANTIK</b><small>WARAKAS · PORTAL KOORDINATOR</small></div></div>
+      <div class="auth-top"><div class="brand-mark"><img src="icons/icon-192.png" alt="Logo Jumantik"></div><div class="brand-copy"><b>JUMANTIK</b><small>Portal Koordinator</small></div></div>
       <div class="auth-content">
-        <div class="eyebrow">PORTAL KOORDINATOR</div>
-        <h1>Kelola wilayah,<br><em>lindungi warga.</em></h1>
-        <p class="auth-desc">Pantau kader, kelola pendaftaran, dan pastikan kegiatan pemantauan jentik berjalan terarah.</p>
+        <h1>Selamat datang</h1>
+        <p class="auth-desc">Masuk untuk memantau kader di wilayah Anda.</p>
         <form id="loginForm" class="auth-card">
-          <label>Email koordinator<input id="loginEmail" type="email" autocomplete="username" placeholder="email yang digunakan saat aktivasi" required></label>
+          <label>Email koordinator<input id="loginEmail" type="email" autocomplete="username" placeholder="nama@email.com" required></label>
           <label>Password<div class="password-wrap"><input id="loginPassword" type="password" autocomplete="current-password" placeholder="Masukkan password" required><button type="button" id="togglePassword" aria-label="Tampilkan password"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div></label>
           <p id="loginError" class="form-error" role="alert"></p>
-          <button class="primary-btn full" type="submit" id="loginButton">Masuk ke portal <span>→</span></button>
-          <button class="text-btn" type="button" id="showActivation">Aktivasi akun koordinator</button>
+          <button class="primary-btn full" type="submit" id="loginButton">Masuk</button>
+          <button class="text-btn" type="button" id="showActivation">Belum aktif? Aktivasi akun</button>
         </form>
-        <div class="demo-note"><span class="demo-dot"></span><div><b>Login terhubung ke sistem</b><small>Gunakan email dan password yang dibuat saat aktivasi akun koordinator.</small></div></div>
       </div>
-      <div class="auth-footer">Jumantik Warakas <span>•</span> Portal supervisi wilayah</div>
     </section>
 
     <section id="activationScreen" class="auth-screen hidden">
-      <div class="auth-top"><div class="brand-mark"><img src="icons/icon-192.png" alt="Logo Jumantik"></div><div class="brand-copy"><b>JUMANTIK</b><small>AKTIVASI KOORDINATOR</small></div></div>
+      <div class="auth-top"><div class="brand-mark"><img src="icons/icon-192.png" alt="Logo Jumantik"></div><div class="brand-copy"><b>JUMANTIK</b><small>Aktivasi akun</small></div></div>
       <div class="auth-content activation-content">
-        <button class="back-link" id="backToLogin">← Kembali ke login</button>
-        <div class="eyebrow">AKTIVASI AKUN</div><h1>Aktifkan akses<br><em>koordinator.</em></h1>
-        <p class="auth-desc">Akun hanya dapat diaktifkan jika NIK sudah didaftarkan Admin pada wilayah koordinator.</p>
-        <div class="activation-progress"><span class="step-dot active" id="activationStepDot1">1</span><i></i><span class="step-dot" id="activationStepDot2">2</span><small id="activationStepLabel">Verifikasi NIK · Aktivasi akun</small></div>
+        <button class="back-link" id="backToLogin">← Kembali</button>
+        <h1>Aktivasi akun</h1>
+        <p class="auth-desc">NIK Anda harus sudah didaftarkan oleh Admin.</p>
+        <div class="activation-progress"><span class="step-dot active" id="activationStepDot1">1</span><i></i><span class="step-dot" id="activationStepDot2">2</span><small id="activationStepLabel">Verifikasi NIK</small></div>
         <form id="activationForm" class="auth-card">
           <section id="activationNikStep">
-            <div class="activation-step-title"><b>Verifikasi identitas</b><small>Masukkan NIK yang sebelumnya didaftarkan Admin untuk akun Koordinator.</small></div>
-            <label>NIK terdaftar<input id="activationNik" inputmode="numeric" maxlength="16" autocomplete="off" placeholder="Masukkan 16 digit NIK" required></label>
+            <label>NIK<input id="activationNik" inputmode="numeric" maxlength="16" autocomplete="off" placeholder="16 digit NIK" required></label>
             <p id="activationError" class="form-error" role="alert"></p>
-            <button class="primary-btn full" type="button" id="checkCoordinatorNik">Periksa NIK <span>→</span></button>
-            <div class="activation-hint">NIK akan dicocokkan dengan data pendaftaran Admin. Anda tidak dapat melanjutkan jika NIK tidak terdaftar atau sudah digunakan.</div>
+            <button class="primary-btn full" type="button" id="checkCoordinatorNik">Periksa NIK</button>
           </section>
           <section id="activationDetailsStep" class="hidden">
-            <div class="verified-banner"><span>✓</span><div><b>NIK berhasil diverifikasi</b><small id="verifiedNikText">NIK terdaftar pada sistem Admin</small></div></div>
-            <div class="activation-step-title"><b>Lengkapi aktivasi akun</b><small>Isi data akun untuk menyelesaikan aktivasi Koordinator.</small></div>
-            <label>Nama lengkap<input id="activationName" autocomplete="name" maxlength="100" placeholder="Nama sesuai identitas" required></label>
-            <label>Email aktif<input id="activationEmail" type="email" autocomplete="email" placeholder="Email untuk verifikasi akun" required></label>
+            <div class="verified-banner"><span>✓</span><div><b>NIK terverifikasi</b><small id="verifiedNikText"></small></div></div>
+                        <label>Nama lengkap<input id="activationName" autocomplete="name" maxlength="100" placeholder="Sesuai KTP" required></label>
+            <label>Email<input id="activationEmail" type="email" autocomplete="email" placeholder="nama@email.com" required></label>
             <label>Nomor HP<input id="activationPhone" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="08xxxxxxxxxx" required></label>
             <label>Alamat<input id="activationAddress" autocomplete="street-address" maxlength="300" placeholder="Alamat tempat tinggal" required></label>
-            <label>Password baru<input id="activationPassword" type="password" autocomplete="new-password" minlength="8" maxlength="72" placeholder="Minimal 8 karakter" required></label>
-            <label id="activationOtpWrap" class="hidden">Kode OTP email<input id="activationOtp" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="Masukkan kode dari email"></label>
+            <label>Password<input id="activationPassword" type="password" autocomplete="new-password" minlength="8" maxlength="72" placeholder="Minimal 8 karakter" required></label>
             <p id="activationDetailsError" class="form-error" role="alert"></p>
-            <div class="activation-actions"><button type="button" class="secondary-btn" id="changeActivationNik">Ganti NIK</button><button class="primary-btn" type="submit">Aktifkan akun <span>→</span></button></div>
+            <div class="activation-actions"><button type="button" class="secondary-btn" id="changeActivationNik">Ganti NIK</button><button class="primary-btn" type="submit">Aktifkan akun</button></div>
           </section>
         </form>
-        <div class="notice-box">Akses Koordinator hanya diberikan kepada NIK yang sudah didaftarkan Admin. Wilayah penugasan mengikuti data penetapan Admin.</div>
       </div>
-      <div class="auth-footer">Jumantik Warakas <span>•</span> Aktivasi akun</div>
     </section>
 
     <section id="portal" class="portal hidden">
       <aside class="sidebar" id="sidebar">
-        <div class="side-brand"><div class="brand-mark small"><img src="icons/icon-192.png" alt=""></div><div><b>JUMANTIK</b><small>PORTAL KOORDINATOR</small></div></div>
-        <div class="side-region"><span class="region-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 21s6.5-5.6 6.5-11a6.5 6.5 0 0 0-13 0c0 5.4 6.5 11 6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg></span><div><small>WILAYAH TANGGUNG JAWAB</small><b id="sideRegion">RW 012 · Warakas</b></div></div>
+        <div class="side-brand"><div class="brand-mark small"><img src="icons/icon-192.png" alt=""></div><div><b>JUMANTIK</b><small>Portal Koordinator</small></div></div>
+        <div class="side-region"><span class="region-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 21s6.5-5.6 6.5-11a6.5 6.5 0 0 0-13 0c0 5.4 6.5 11 6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg></span><div><small>Wilayah</small><b id="sideRegion">RW 012 · Warakas</b></div></div>
         <nav class="side-nav" aria-label="Navigasi utama">
-          <button class="nav-item active" data-page="dashboard"><span class="nav-glyph"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="11" width="7" height="10" rx="2"/><rect x="3" y="14" width="8" height="7" rx="2"/></svg></span> Ringkasan</button>
-          <button class="nav-item" data-page="kaders"><span class="nav-glyph"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.3"/><path d="M3 20c.4-3.5 2.4-5.3 6-5.3s5.6 1.8 6 5.3M17 8h4M19 6v4M17 15.5c2.2.4 3.5 1.9 4 4.5"/></svg></span> Data kader <i id="navKaderCount">8</i></button>
+          <button class="nav-item active" data-page="dashboard"><span class="nav-glyph"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="11" width="7" height="10" rx="2"/><rect x="3" y="14" width="8" height="7" rx="2"/></svg></span> Beranda</button>
+          <button class="nav-item" data-page="kaders"><span class="nav-glyph"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.3"/><path d="M3 20c.4-3.5 2.4-5.3 6-5.3s5.6 1.8 6 5.3M17 8h4M19 6v4M17 15.5c2.2.4 3.5 1.9 4 4.5"/></svg></span> Kader <i id="navKaderCount">8</i></button>
           <button class="nav-item" data-page="monitoring"><span class="nav-glyph"><svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h17M8 15l3-4 3 2 5-7"/><circle cx="19" cy="6" r="1.5"/></svg></span> Monitoring</button>
-          <button class="nav-item" data-page="reports"><span class="nav-glyph"><svg viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7zM14 3v5h5M10 12h5M10 16h5"/></svg></span> Laporan kegiatan</button>
+          <button class="nav-item" data-page="reports"><span class="nav-glyph"><svg viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7zM14 3v5h5M10 12h5M10 16h5"/></svg></span> Laporan</button>
           <button class="nav-item" data-page="chat"><span class="nav-glyph"><svg viewBox="0 0 24 24"><path d="M4 5.5h16v11H9l-5 3zM8 10h8M8 13h5"/></svg></span> Obrolan</button>
-          <button class="nav-item" data-page="profile"><span class="nav-glyph"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 21c.5-4.3 3-6.5 7.5-6.5s7 2.2 7.5 6.5"/></svg></span> Profil koordinator</button>
+          <button class="nav-item" data-page="profile"><span class="nav-glyph"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 21c.5-4.3 3-6.5 7.5-6.5s7 2.2 7.5 6.5"/></svg></span> Profil</button>
         </nav>
-        <div class="side-bottom"><div class="side-user"><div class="avatar avatar-teal" id="sideAvatar">DL</div><div><b id="sideName">Dewi Lestari</b><small>Koordinator wilayah</small></div><button id="logoutButton" title="Keluar" aria-label="Keluar"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 4.5H6.5A1.5 1.5 0 0 0 5 6v12a1.5 1.5 0 0 0 1.5 1.5H9M15 8l4 4-4 4M19 12H9.5"/></svg></button></div><div class="side-version">Jumantik Warakas <span>v2</span></div></div>
+        <div class="side-bottom"><div class="side-user"><div class="avatar avatar-teal" id="sideAvatar">DL</div><div><b id="sideName">Dewi Lestari</b><small>Koordinator</small></div><button id="logoutButton" title="Keluar" aria-label="Keluar"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 4.5H6.5A1.5 1.5 0 0 0 5 6v12a1.5 1.5 0 0 0 1.5 1.5H9M15 8l4 4-4 4M19 12H9.5"/></svg></button></div></div>
       </aside>
       <div id="navScrim" class="nav-scrim" aria-hidden="true"></div>
       <main class="main-area">
-        <header class="topbar"><button id="menuToggle" class="icon-btn mobile-menu" aria-expanded="false" aria-label="Buka navigasi" aria-controls="sidebar"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h10M4 17h16"/></svg></button><div class="topbar-title"><small id="breadcrumb">PORTAL KOORDINATOR</small><b id="pageTitle">Ringkasan wilayah</b></div><div class="topbar-actions"><span class="preview-pill" role="status"><i></i> Online</span><button class="icon-btn" id="topProfile" aria-label="Buka profil"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8.2" r="3.7"/><path d="M4.8 20.2c.6-4 3.1-6 7.2-6s6.6 2 7.2 6"/></svg></button></div></header>
+        <header class="topbar"><button id="menuToggle" class="icon-btn mobile-menu" aria-expanded="false" aria-label="Buka navigasi" aria-controls="sidebar"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h10M4 17h16"/></svg></button><div class="topbar-title"><b id="pageTitle">Beranda</b></div><div class="topbar-actions"><button class="icon-btn" id="topProfile" aria-label="Buka profil"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8.2" r="3.7"/><path d="M4.8 20.2c.6-4 3.1-6 7.2-6s6.6 2 7.2 6"/></svg></button></div></header>
         <div id="pageContent" class="page-content"></div>
         <nav class="mobile-nav" aria-label="Navigasi bawah"><div class="mobile-nav-inner"><button type="button" class="active" aria-current="page" data-page="dashboard"><span class="nav-glyph"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="fill" d="M4 10.6 12 4l8 6.6V19a1.5 1.5 0 0 1-1.5 1.5H15v-5.2a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v5.2H5.5A1.5 1.5 0 0 1 4 19z"/><path d="M3 11.2 12 3.6l9 7.6"/></svg></span><small>Beranda</small></button><button type="button" data-page="kaders"><span class="nav-glyph"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle class="fill" cx="9.2" cy="8.4" r="3.6"/><path class="fill" d="M2.8 19.6c.5-3.6 2.8-5.4 6.4-5.4s5.9 1.8 6.4 5.4z"/><path d="M17.4 4.9a3.5 3.5 0 0 1 0 6.9M18.6 14.7c1.7.6 2.6 2.2 2.9 4.9"/></svg></span><small>Kader</small></button><button type="button" data-page="monitoring"><span class="nav-glyph"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect class="fill" x="3.5" y="12" width="4" height="8" rx="1.3"/><rect class="fill" x="10" y="7.5" width="4" height="12.5" rx="1.3"/><rect class="fill" x="16.5" y="3.5" width="4" height="16.5" rx="1.3"/><path d="M3 20.6h18"/></svg></span><small>Monitor</small></button><button type="button" data-page="reports"><span class="nav-glyph"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="fill" d="M6.5 3.5h7.2l4.8 4.8V19a1.5 1.5 0 0 1-1.5 1.5h-10.5A1.5 1.5 0 0 1 5 19V5a1.5 1.5 0 0 1 1.5-1.5z"/><path d="M13.5 3.7v4.6h4.7M8.5 12.5h7M8.5 16h4.5"/></svg></span><small>Laporan</small></button><button type="button" data-page="chat"><span class="nav-glyph"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="fill" d="M5.5 4.5h13A2.5 2.5 0 0 1 21 7v8a2.5 2.5 0 0 1-2.5 2.5H11l-4.4 3.2a.6.6 0 0 1-.95-.5v-2.7H5.5A2.5 2.5 0 0 1 3 15V7a2.5 2.5 0 0 1 2.5-2.5z"/><path d="M8 9.3h8M8 12.6h5"/></svg></span><small>Obrolan</small></button></div></nav>
       </main>
