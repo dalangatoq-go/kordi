@@ -6,7 +6,7 @@
   const isStandalone = () => MODES.some((m) => window.matchMedia(`(display-mode: ${m})`).matches) || window.navigator.standalone === true || new URLSearchParams(location.search).get('source') === 'pwa' || sessionStorage.getItem('jw-launched-as-app') === '1';
   if (new URLSearchParams(location.search).get('source') === 'pwa') sessionStorage.setItem('jw-launched-as-app', '1');
   const isInstalled = () => isStandalone() || localStorage.getItem(KEY) === '1';
-  const toast = (message) => { const el = $('#toast'); if (!el) return; el.textContent = message; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 2600); };
+  const toast = (message, kind = 'info') => window.JumantikToast ? window.JumantikToast(message, kind) : (() => { const el = $('#toast'); if (!el) return; el.textContent = message; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 2600); })();
   let deferredInstallPrompt = null, permissionDialogShown = false;
   const style = document.createElement('style');
   style.textContent = `
@@ -61,8 +61,10 @@
     dlg.overlay.querySelector('#pwaAllowNotifications').addEventListener('click',async e=>{
       const btn=e.currentTarget;btn.disabled=true;btn.textContent='Meminta izin…';
       try{const result=await Notification.requestPermission();if(result==='granted'){
-        const reg=await navigator.serviceWorker?.ready;if(reg?.showNotification)await reg.showNotification('Jumantik Koordinator',{body:'Notifikasi aktif.',icon:'./icons/icon-192.png',badge:'./icons/monochrome-512.png',tag:'jw-permission-test'});
-        dlg.close();toast('Notifikasi aktif.');
+        // Daftarkan perangkat ke server agar pesan sampai walau aplikasi ditutup; notifikasi lokal hanya cadangan bila push tidak tersedia.
+        let pushed=null;try{pushed=await window.JumantikPush?.enable?.()}catch{}
+        if(!pushed?.ok){const reg=await navigator.serviceWorker?.ready;if(reg?.showNotification)await reg.showNotification('Jumantik Koordinator',{body:'Izin notifikasi aktif.',icon:'./icons/icon-192.png',badge:'./icons/monochrome-512.png',tag:'jw-permission-test'});}
+        dlg.close();toast(pushed?.ok?'Notifikasi aktif di perangkat ini.':'Izin aktif, tetapi pendaftaran push belum berhasil. Coba lagi dari menu Profil.',pushed?.ok?'sukses':'peringatan');
       }else{dlg.overlay.querySelector('p').textContent=result==='denied'?'Izin ditolak. Ubah lewat pengaturan situs di browser.':'Izin belum diberikan.';btn.textContent='Selesai';btn.disabled=true;}}
       catch{dlg.overlay.querySelector('p').textContent='Izin tidak bisa diminta sekarang. Pastikan memakai HTTPS.';btn.disabled=false;btn.textContent='Coba lagi';}
     });

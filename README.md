@@ -50,8 +50,7 @@ Koordinator juga dapat mengoreksi atau membatalkan pendaftaran yang belum diakti
 
 - Popup instalasi memakai alur resmi browser: `beforeinstallprompt` disimpan dan `prompt()` hanya dipanggil setelah pengguna menekan tombol **Pasang ke perangkat**. Tidak ada APK, bypass, atau pemasangan paksa.
 - Jika browser belum menyediakan `beforeinstallprompt`, popup menampilkan langkah pemasangan manual untuk Chrome Android atau Safari iOS. Tombol **Pasang aplikasi** tetap tersedia untuk membuka petunjuk kembali.
-- Setelah koordinator berhasil login/aktivasi, portal menampilkan popup izin notifikasi satu kali selama izin browser masih `default`. Izin hanya diminta setelah pengguna menekan **Izinkan notifikasi**.
-- Jika diizinkan, service worker menampilkan satu notifikasi uji agar pengguna dapat memastikan izin perangkat bekerja. Ini menguji izin notifikasi lokal; notifikasi push jarak jauh tetap memerlukan konfigurasi push server dan subscription.
+- Setelah koordinator berhasil login/aktivasi, portal menampilkan popup izin notifikasi satu kali selama izin browser masih `default`. Izin hanya diminta setelah pengguna menekan **Izinkan**; setelah itu perangkat didaftarkan ke server (lihat Web Push di bawah).
 - Portal tidak meminta izin lokasi, kamera, mikrofon, atau kontak karena fitur yang ada tidak memerlukannya.
 - Instalasi dan notifikasi membutuhkan secure context (HTTPS; `localhost` untuk pengembangan). Pilihan pemasangan tetap mengikuti kelayakan yang ditentukan Chrome/Safari.
 
@@ -70,3 +69,32 @@ Koordinator juga dapat mengoreksi atau membatalkan pendaftaran yang belum diakti
 PWA Kader yang ditinjau mempunyai UI feed sosial (postingan, foto, reaksi, komentar). Namun pada berkas konfigurasi yang diunggah, `API_BASE_URL` masih kosong dan `Api()` memilih adapter `Mock` kecuali mode `rest`; karena itu feed yang terlihat pada paket Kader tersebut belum terbukti memakai backend sosial bersama yang dapat dipakai akun Koordinator. PWA Koordinator saat ini memiliki RPC Supabase untuk data kader, monitoring, laporan, dan obrolan, tetapi tidak ditemukan kontrak/API feed sosial lintas-role pada paket yang diperiksa.
 
 Agar feed Koordinator benar-benar berbagi postingan, foto, reaksi, dan komentar dengan Kader (bukan sekadar meniru tampilannya atau menyimpan data lokal), backend feed bersama perlu disediakan/dikonfirmasi terlebih dahulu. Revisi ini tidak membuat interaksi sosial palsu dan tidak mengubah data Supabase yang ada.
+
+
+## Web Push (v11)
+
+- Perangkat didaftarkan lewat fungsi Edge `push-pengguna` (`GET /kunci`, `POST /langganan`, `POST /berhenti`, `POST /uji`) dengan token Supabase pengguna. Kunci VAPID dibuat dan disimpan server; tidak ada rahasia di browser.
+- `sw.js` menangani `push` (selalu menampilkan notifikasi sistem, termasuk saat aplikasi ditutup), `notificationclick` (fokus ke aplikasi atau membukanya, lalu menuju `?p=pesan&c=<id kader>`), dan `pushsubscriptionchange`.
+- Saat aplikasi terbuka, service worker juga mengirim pesan ke halaman sehingga muncul toast dan obrolan yang sedang dibuka dimuat ulang.
+- Pendaftaran diperbarui setiap login dan saat aplikasi dibuka kembali (maks. 1x per 30 menit). Saat keluar, perangkat dilepas dari akun tersebut agar pengguna berikutnya di HP yang sama tidak menerima pesan akun lama.
+- Menu **Profil → Notifikasi** menampilkan status perangkat, tombol aktifkan/matikan, dan **Kirim uji notifikasi**.
+- iPhone/iPad: push hanya bekerja bila aplikasi sudah dipasang ke Layar Utama (iOS 16.4+).
+- Pemicu server saat ini: pesan baru (`pesan_push`) dan uji kirim. Peringatan (`notifikasi`) hanya dikirim ke admin/operator oleh `push-kirim`, sehingga koordinator belum menerima push untuk peringatan jika tidak ditambahkan di sisi server.
+- Nada alarm khusus tidak dapat diatur dari web; notifikasi darurat memakai getar panjang dan tetap tampil sampai disentuh (`requireInteraction`).
+
+## Login & aktivasi (v11)
+
+- Kolom password di login dan aktivasi memiliki ikon mata (tampilkan/sembunyikan) yang berganti ikon.
+- Aktivasi meminta **Konfirmasi password** dengan petunjuk langsung cocok/tidak cocok.
+- Login memiliki opsi **Ingat login saya**. Aktif: sesi disimpan permanen dan email terakhir terisi otomatis. Tidak aktif: sesi hanya selama aplikasi/tab terbuka. Password tidak pernah disimpan.
+- Nomor HP boleh memakai spasi, tanda hubung, atau tanda kurung; dibersihkan sebelum dikirim.
+- Aktivasi memerlukan **Confirm email dimatikan** di Supabase Auth (Sign In / Providers → Email). Bila masih aktif, pesan error kini menjelaskan hal itu.
+
+## Toast bermaskot (v12)
+
+- Toast membaca preset dari tabel `toast_preset` dan data gambar dari tabel `maskot`; berkas gambar diambil dari bucket publik `maskot` (`/storage/v1/object/public/maskot/<berkas>?v=<versi>`). Kebijakan baca terbuka untuk baris yang aktif, jadi toast juga tampil sebelum login.
+- API: `toast(pesan, jenis, {judul, maskot, durasi})`. `jenis` boleh kunci preset (mis. `simpan_berhasil`, `pesan_baru`, `login_berhasil`) atau nada (`sukses`, `error`, `peringatan`, `info`). Pesan kosong memakai teks bawaan preset. Preset yang memuat lebih dari satu maskot dipilih acak.
+- Pesan error yang menyebut jaringan/koneksi otomatis memakai preset `gagal_jaringan`.
+- Data preset disimpan di localStorage 12 jam. Bila server atau gambar tidak tersedia, toast tetap tampil sebagai teks (gambar yang gagal dimuat disembunyikan otomatis).
+- Ketuk toast untuk menutupnya. Animasi dimatikan untuk pengguna dengan `prefers-reduced-motion`.
+- Catatan: saat paket ini dibuat, bucket `maskot` belum berisi berkas apa pun (tabel mencatat 23 berkas `.webp`, mis. `17-halo.webp`). Unggah berkas tersebut agar maskot muncul; tidak perlu mengubah kode.
