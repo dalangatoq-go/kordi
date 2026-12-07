@@ -287,46 +287,73 @@ export const supabaseAdapter = {
     if (authError || !authData?.user) throw new Error('Sesi login tidak ditemukan. Silakan masuk kembali.');
     const uid = authData.user.id;
     const [contacts, messageResult] = await Promise.all([
-      this.listCadres({ status: 'Aktif' }),
-      supabase.from('pesan').select('id,dari,ke,teks,dibuat_at,dibaca_at,pengirim:profiles!pesan_dari_fkey(nama,role),penerima:profiles!pesan_ke_fkey(nama,role)').or(`dari.eq.${uid},ke.eq.${uid}`).order('dibuat_at', { ascending: false }).limit(300)
+      rpc('chat_contacts'),
+      supabase.from('pesan').select('id,dari,ke,teks,dibuat_at,dibaca_at').or(`dari.eq.${uid},ke.eq.${uid}`).order('dibuat_at', { ascending: false }).limit(300)
     ]);
     if (messageResult.error) throw new Error(normalizeError(messageResult.error));
-    const byId = new Map(contacts.map(c => [String(c.id), c]));
     const grouped = new Map();
+    for (const p of asArray(contacts)) grouped.set(String(p.id), { id:String(p.id), name:p.nama||'Pengguna', role:p.role||'pengguna', last:p.pesan_terakhir||'Mulai percakapan', time:p.waktu_terakhir||null, unread:Number(p.belum_dibaca||0), messages:[] });
     for (const m of asArray(messageResult.data)) {
-      const otherId = String(m.dari === uid ? m.ke : m.dari);
-      const fallback = byId.get(otherId);
-      const peer = m.dari === uid ? m.penerima : m.pengirim;
-      if (!grouped.has(otherId)) grouped.set(otherId, { id: otherId, name: peer?.nama || fallback?.name || 'Pengguna', role: peer?.role || (fallback ? 'kader' : 'pengguna'), last: m.teks, time: m.dibuat_at, unread: 0, messages: [] });
-      const chat = grouped.get(otherId);
-      chat.messages.push({ id: m.id, from: String(m.dari), to: String(m.ke), text: m.teks, time: m.dibuat_at, readAt: m.dibaca_at });
-      if (m.ke === uid && !m.dibaca_at) chat.unread++;
+      const otherId=String(m.dari===uid?m.ke:m.dari);
+      if(!grouped.has(otherId)) continue;
+      const chat=grouped.get(otherId);
+      chat.messages.unshift({id:m.id,from:String(m.dari),to:String(m.ke),text:m.teks,time:m.dibuat_at,readAt:m.dibaca_at});
+      if(!chat.time||new Date(m.dibuat_at)>new Date(chat.time)){chat.last=m.teks;chat.time=m.dibuat_at;}
+      if(m.ke===uid&&!m.dibaca_at)chat.unread++;
     }
-    for (const c of contacts) if (!grouped.has(String(c.id))) grouped.set(String(c.id), { id: String(c.id), name: c.name, role: 'kader', last: 'Mulai percakapan', time: null, unread: 0, messages: [] });
-    return [...grouped.values()].sort((a,b) => new Date(b.time || 0) - new Date(a.time || 0));
+    return [...grouped.values()].sort((a,b)=>new Date(b.time||0)-new Date(a.time||0));
   },
   async getChatMessages(peerId) {
-    const { data: authData, error: authError } = await supabase.auth.getUser();
-    if (authError || !authData?.user) throw new Error('Sesi login tidak ditemukan.');
-    const uid = authData.user.id;
-    const { data, error } = await supabase.from('pesan').select('id,dari,ke,teks,dibuat_at,dibaca_at').or(`and(dari.eq.${uid},ke.eq.${peerId}),and(dari.eq.${peerId},ke.eq.${uid})`).order('dibuat_at', { ascending: true }).limit(500);
-    if (error) throw new Error(normalizeError(error));
-    const unread = asArray(data).filter(m => m.ke === uid && !m.dibaca_at).map(m => m.id);
-    if (unread.length) {
-      const { error: readError } = await supabase.from('pesan').update({ dibaca_at: new Date().toISOString() }).in('id', unread);
-      if (readError) console.warn('Penanda pesan dibaca gagal:', readError.message);
-    }
-    return asArray(data).map(m => ({ id: m.id, mine: String(m.dari) === uid, text: m.teks, time: m.dibuat_at }));
+    const data=await rpc('chat_thread',{p_peer:peerId});
+    return asArray(data?.pesan).map((m,i)=>({id:String(i),mine:!!m.dari_saya,text:m.teks,time:m.waktu_iso||m.waktu}));
   },
-  async sendChatMessage(peerId, text) {
-    const message = String(text || '').trim();
-    if (!message) throw new Error('Pesan tidak boleh kosong.');
-    if (message.length > 4000) throw new Error('Pesan maksimal 4.000 karakter.');
-    const { data: authData, error: authError } = await supabase.auth.getUser();
-    if (authError || !authData?.user) throw new Error('Sesi login tidak ditemukan.');
-    const { error } = await supabase.from('pesan').insert({ dari: authData.user.id, ke: peerId, teks: message });
-    if (error) throw new Error(normalizeError(error));
-    return true;
+  async sendChatMessage(peerId,text) {
+    const message=String(text||'').trim();
+    if(!message) throw new Error('Pesan tidak boleh kosong.');
+    if(message.length>1000) throw new Error('Pesan maksimal 1.000 karakter.');
+    return rpc('chat_send',{p_peer:peerId,p_teks:message});
+  },
+  async getAssignments() { return asArray(await rpc('tugas_penugasan_saya')); },
+  async createAssignment(payload) {
+    return rpc('koor_tugas_buat',{p_kader:payload.kaderId,p_judul:payload.judul,p_deskripsi:payload.deskripsi||'',p_tenggat:payload.tenggat||null});
+  },
+  async updateAssignment(id,status) { return rpc('tugas_penugasan_status',{p_id:id,p_status:status}); },
+  async getUnifiedReports(date=new Date().toISOString().slice(0,10)) { return rpc('laporan_terpadu',{p_tanggal:date}); },
+  async getFeed() {
+    const {data,error}=await supabase.from('feed_posts').select('id,author_id,content,media_urls,created_at,feed_reactions(user_id),feed_comments(count)').order('created_at',{ascending:false}).limit(40);
+    if(error) throw new Error(normalizeError(error));
+    return asArray(data);
+  },
+  async createFeedPost(content) {
+    const text=String(content||'').trim(); if(!text||text.length>5000) throw new Error('Isi postingan wajib diisi (maksimal 5.000 karakter).');
+    const {data,error}=await supabase.from('feed_posts').insert({content:text}).select('id,content,created_at').single();
+    if(error) throw new Error(normalizeError(error)); return data;
+  },
+  async reactFeedPost(postId) {
+    const {data:user}=await supabase.auth.getUser(); if(!user?.user) throw new Error('Sesi login tidak ditemukan.');
+    const {data:existing,error:readError}=await supabase.from('feed_reactions').select('post_id').eq('post_id',postId).eq('user_id',user.user.id).maybeSingle();
+    if(readError) throw new Error(normalizeError(readError));
+    const result=existing?await supabase.from('feed_reactions').delete().eq('post_id',postId).eq('user_id',user.user.id):await supabase.from('feed_reactions').insert({post_id:postId});
+    if(result.error) throw new Error(normalizeError(result.error)); return !existing;
+  },
+  async reportFeedPost(postId,reason='other') {
+    const {error}=await supabase.from('feed_reports').insert({post_id:postId,reason});
+    if(error) throw new Error(normalizeError(error)); return true;
+  },
+  async getFeedComments(postId) {
+    const {data,error}=await supabase.from('feed_comments').select('id,author_id,content,created_at').eq('post_id',postId).order('created_at',{ascending:true}).limit(100);
+    if(error) throw new Error(normalizeError(error)); return asArray(data);
+  },
+  async getFeedCommentsForPosts(postIds) {
+    const ids=asArray(postIds).filter(Boolean); if(!ids.length) return {};
+    const {data,error}=await supabase.from('feed_comments').select('id,post_id,author_id,content,created_at').in('post_id',ids).order('created_at',{ascending:true}).limit(500);
+    if(error) throw new Error(normalizeError(error));
+    const grouped={}; for(const row of asArray(data)){(grouped[row.post_id]??=[]).push(row);} return grouped;
+  },
+  async addFeedComment(postId,content) {
+    const text=String(content||'').trim(); if(!text||text.length>1000) throw new Error('Komentar harus 1–1.000 karakter.');
+    const {data,error}=await supabase.from('feed_comments').insert({post_id:postId,content:text}).select('id,content,created_at').single();
+    if(error) throw new Error(normalizeError(error)); return data;
   },
   async getProfile() { return currentProfile(); },
   async updateProfile(payload) {
