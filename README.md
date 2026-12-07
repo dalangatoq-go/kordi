@@ -98,3 +98,10 @@ Agar feed Koordinator benar-benar berbagi postingan, foto, reaksi, dan komentar 
 - Data preset disimpan di localStorage 12 jam. Bila server atau gambar tidak tersedia, toast tetap tampil sebagai teks (gambar yang gagal dimuat disembunyikan otomatis).
 - Ketuk toast untuk menutupnya. Animasi dimatikan untuk pengguna dengan `prefers-reduced-motion`.
 - Catatan: saat paket ini dibuat, bucket `maskot` belum berisi berkas apa pun (tabel mencatat 23 berkas `.webp`, mis. `17-halo.webp`). Unggah berkas tersebut agar maskot muncul; tidak perlu mengubah kode.
+
+
+## Integrasi lintas-PWA (2026-12-07)
+- Obrolan menggunakan RPC `chat_contacts`, `chat_thread`, dan `chat_send`; aturan kontak divalidasi server berdasarkan tim/wilayah.
+- Menu Penugasan memakai `koor_tugas_buat`, `tugas_penugasan_saya`, dan `tugas_penugasan_status`.
+- Beranda Sosial menggunakan tabel feed bersama dan policy team-scoped.
+- Laporan menggunakan `laporan_terpadu` agar data `rumah_periksa` dan `tugas_lapor` tampil bersama.

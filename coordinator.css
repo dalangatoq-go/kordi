@@ -417,3 +417,7 @@ body.in-chat .toast{bottom:calc(88px + env(safe-area-inset-bottom))}
   .mobile-nav small{font-size:11px}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+
+.assignment-form{display:grid;gap:12px;margin-top:14px}.assignment-form textarea{min-height:72px}.assignment-detail{display:grid;gap:4px;min-width:0;flex:1}.assignment-detail small{color:var(--muted)}.feed-actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}.content-card>h2{margin-bottom:10px}
+
+.feed-comments{border-top:1px solid var(--line);margin-top:12px;padding-top:10px;display:grid;gap:8px}.feed-comments p{font-size:13px;color:var(--ink-2)}.feed-comments form{display:flex;gap:8px;align-items:center}.feed-comments input{min-width:0;margin:0;min-height:42px;flex:1}.feed-comments button{min-height:42px}
