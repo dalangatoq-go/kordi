@@ -637,3 +637,24 @@ button.as-btn:active{background:#f3fafa}
 
 @media(max-width:859px){body.in-chat .chat-thread-view{height:100dvh;min-height:100dvh;border:0;border-radius:0;box-shadow:none}}
 .chat-load-older{align-self:center;margin:2px 0 10px;padding:7px 12px;border:1px solid #d8e9e7;border-radius:99px;background:#fff;color:#087f88;font-size:10px;font-weight:800;box-shadow:0 2px 6px #214c4b08}.chat-load-older:disabled{opacity:.6}
+
+/* Chat viewport stability: follow the visible Android viewport, not the layout viewport. */
+:root{--jw-vh:100dvh}
+@media(max-width:859px){
+  body.in-chat{overflow:hidden!important;height:var(--jw-vh);min-height:0}
+  body.in-chat .portal{height:var(--jw-vh);min-height:0;overflow:hidden}
+  body.in-chat .main-area{height:var(--jw-vh);min-height:0;overflow:hidden;display:flex;flex-direction:column}
+  body.in-chat .topbar{display:none!important}
+  body.in-chat .page-content{height:var(--jw-vh);min-height:0;max-height:var(--jw-vh);flex:1 1 auto;overflow:hidden;padding:0!important;margin:0!important}
+  body.in-chat .chat-app:has(.chat-thread-view){height:var(--jw-vh);min-height:0;max-height:var(--jw-vh);width:100%;overflow:hidden}
+  body.in-chat .chat-thread-view{height:var(--jw-vh)!important;min-height:0!important;max-height:var(--jw-vh);display:flex;flex-direction:column;border:0;border-radius:0;overflow:hidden}
+  body.in-chat .chat-conversation-head{flex:0 0 auto;padding-top:calc(9px + env(safe-area-inset-top));}
+  body.in-chat .chat-thread{flex:1 1 0;min-height:0;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+  body.in-chat .chat-compose{flex:0 0 auto;padding-bottom:calc(9px + env(safe-area-inset-bottom));}
+  body.in-chat .chat-compose textarea{max-height: min(24vh,120px);min-height:42px;line-height:1.35}
+}
+.profile-avatar-wrap{display:flex;flex-direction:column;align-items:center;gap:8px;flex:none}
+.profile-photo-edit{display:inline-flex;align-items:center;gap:5px;border:1px solid #ffffff55;border-radius:99px;background:#ffffff18;color:#fff;padding:6px 10px;font-size:10px;font-weight:800;white-space:nowrap}
+.profile-photo-edit svg{width:12px;height:12px}
+.profile-avatar img{display:block;width:100%;height:100%;object-fit:cover;border-radius:50%}
+.chat-avatar img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
