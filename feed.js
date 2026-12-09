@@ -301,22 +301,45 @@ export function createFeed({ services, state, esc, toast, initials, navigate, mo
     b.hidden = !S.unread; b.textContent = S.unread > 99 ? '99+' : String(S.unread);
     $('#topBell')?.setAttribute('aria-label', S.unread ? `Notifikasi, ${S.unread} belum dibaca` : 'Notifikasi');
   }
-  async function refreshBadge() { try { S.unread = await services.feedUnreadCount(); paintBadge(); } catch { /* badge opsional */ } }
+  async function refreshBadge() { try { S.unread = services.inboxUnreadCount ? await services.inboxUnreadCount() : await services.feedUnreadCount(); paintBadge(); } catch { /* badge opsional */ } }
   async function openNotifications() {
-    modal(`<div class="modal-head"><div><h3>Notifikasi</h3><p>Aktivitas pada postingan dan komentar Anda</p></div>${closeBtn}</div><div id="notifBox"><p class="cm-empty">Memuat…</p></div>`);
+    modal(`<div class="modal-head"><div><h3>Pembaruan</h3><p>Postingan baru, aktivitas, dan info sistem terbaru</p></div>${closeBtn}</div><div id="notifPushSetup"></div><div id="notifBox"><p class="cm-empty">Memuat…</p></div>`);
     document.querySelectorAll('#modalRoot [data-close]').forEach(b => b.addEventListener('click', closeModal));
     try {
-      const [rows, members] = await Promise.all([services.listFeedNotifications(), Object.keys(S.members).length ? S.members : services.getFeedMembers().catch(() => ({}))]);
-      S.members = members;
+      const pushSetup = $('#notifPushSetup');
+      if (pushSetup && window.JumantikPush) {
+        const ps = await window.JumantikPush.status().catch(() => ({ state: 'unsupported', hint: '' }));
+        if (ps.state !== 'active') {
+          const blocked = ps.state === 'denied', unsupported = ps.state === 'unsupported';
+          pushSetup.innerHTML = `<div class="inbox-push-setup"><span>🔔</span><div><b>${blocked ? 'Izin notifikasi diblokir' : unsupported ? 'Push tidak didukung' : 'Aktifkan notifikasi perangkat'}</b><small>${esc(ps.hint || (blocked ? 'Izinkan melalui pengaturan browser/perangkat.' : 'Terima pemberitahuan meski aplikasi ditutup.'))}</small></div>${!blocked && !unsupported ? '<button type="button" id="notifPushEnable">Aktifkan</button>' : ''}</div>`;
+          $('#notifPushEnable')?.addEventListener('click', async e => {
+            const b = e.currentTarget; b.disabled = true; b.textContent = 'Memproses…';
+            const result = await window.JumantikPush.enable();
+            if (result.ok) { toast('Notifikasi perangkat berhasil diaktifkan.', 'sukses', { maskot: 'halo' }); pushSetup.innerHTML = ''; }
+            else { toast(result.message || (result.reason === 'denied' ? 'Izin notifikasi ditolak.' : 'Notifikasi belum dapat diaktifkan.'), 'peringatan'); b.disabled = false; b.textContent = 'Coba lagi'; }
+          });
+        }
+      }
+      const rows = services.listInboxNotifications
+        ? await services.listInboxNotifications(60)
+        : (await services.listFeedNotifications()).map(n => ({ id: n.id, jenis: 'feed', judul: 'Aktivitas pada postingan', isi: NOTIF_TEXT[n.kind] || 'Ada aktivitas baru.', meta: { post_id: n.postId }, dibuat_at: new Date(n.created).toISOString(), read: n.read }));
       const box = $('#notifBox'); if (!box) return;
-      if (!rows.length) { box.innerHTML = '<div class="empty-state"><b>Belum ada notifikasi</b>Suka dan komentar dari tim akan tampil di sini.</div>'; return; }
+      if (!rows.length) { box.innerHTML = '<div class="empty-state"><b>Belum ada pembaruan</b>Notifikasi postingan dan informasi sistem akan muncul di sini.</div>'; return; }
       const unread = rows.some(n => !n.read);
-      box.innerHTML = (unread ? '<button type="button" class="quiet-link notif-all" id="notifAll">Tandai semua dibaca</button>' : '') +
-        rows.map(n => { const m = member(n.actor); return `<button type="button" class="notif-row${n.read ? '' : ' unread'}" data-nid="${n.id}" data-post="${esc(n.postId)}">${avatar(m)}<span class="notif-copy"><span><b>${esc(m.nama)}</b> ${NOTIF_TEXT[n.kind] || 'berinteraksi dengan Anda'}</span><small>${ago(n.created)}</small></span>${n.read ? '' : '<i class="notif-dot" aria-hidden="true"></i>'}</button>`; }).join('');
-      $('#notifAll')?.addEventListener('click', async () => { try { await services.markFeedNotificationsRead(); S.unread = 0; paintBadge(); openNotifications(); } catch (e) { toast(e.message, 'error'); } });
-      box.querySelectorAll('[data-nid]').forEach(b => b.addEventListener('click', async () => {
-        services.markFeedNotificationsRead(b.dataset.nid).then(refreshBadge).catch(() => {});
-        closeModal(); navigate('dashboard', { post: b.dataset.post });
+      const iconFor = n => n.jenis === 'feed' ? '📰' : n.tingkat === 'alarm' ? '🚨' : n.jenis === 'pesan' ? '✉️' : '🔔';
+      box.innerHTML = (unread && services.markAllInboxRead ? '<button type="button" class="quiet-link notif-all" id="notifAll">Tandai semua dibaca</button>' : '') +
+        rows.map(n => `<button type="button" class="notif-row inbox-notif${n.read ? '' : ' unread'}" data-inbox-id="${esc(n.id)}" data-post="${esc(n.meta?.post_id || '')}" data-link="${esc(n.tautan || '')}"><span class="inbox-notif-icon" aria-hidden="true">${iconFor(n)}</span><span class="notif-copy"><b>${esc(n.judul || 'Pembaruan Jumantik')}</b><span>${esc(n.isi || '')}</span><small>${esc(ago(new Date(n.dibuat_at || n.dibuatAt || Date.now()).getTime()))}</small></span>${n.read ? '' : '<i class="notif-dot" aria-hidden="true"></i>'}</button>`).join('');
+      $('#notifAll')?.addEventListener('click', async () => { try { await services.markAllInboxRead(); await refreshBadge(); openNotifications(); } catch (e) { toast(e.message, 'error'); } });
+      box.querySelectorAll('[data-inbox-id]').forEach(b => b.addEventListener('click', async () => {
+        const id = b.dataset.inboxId, link = b.dataset.link || '';
+        let post = b.dataset.post;
+        const validPost = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        if (!post && link) { try { const u = new URL(link, location.href); post = u.searchParams.get('post') || new URLSearchParams((u.hash.split('?')[1] || '')).get('post') || ''; } catch {} }
+        if (services.markInboxRead) services.markInboxRead(id).then(refreshBadge).catch(() => {});
+        closeModal();
+        if (validPost.test(post || '')) navigate('dashboard', { post });
+        else if (link) window.dispatchEvent(new CustomEvent('jumantik:open-url', { detail: link }));
+        else navigate('dashboard');
       }));
     } catch (e) { const box = $('#notifBox'); if (box) box.innerHTML = `<div class="empty-state"><b>Notifikasi belum bisa dimuat</b>${esc(e.message)}</div>`; }
   }
