@@ -13,13 +13,16 @@ Paket PWA mandiri untuk Koordinator, terpisah dari PWA Kader dan Admin. Antarmuk
 - Obrolan: tabel `pesan` dengan kebijakan RLS yang ditemukan pada proyek; aplikasi hanya menampilkan kader aktif dari wilayah Koordinator sebagai kontak.
 
 ## Halaman
-- Beranda: ringkasan wilayah, kader, aktivitas, dan item yang perlu perhatian.
-- Data kader: pencarian, filter, detail, pendaftaran NIK, status, dan catatan pembinaan.
-- Monitoring: ringkasan kinerja per periode.
-- Laporan kegiatan: rangkuman aktivitas/tindak lanjut yang berasal dari data backend.
-- Obrolan: daftar kontak kader aktif, pesan masuk/keluar, tanda baca, dan kirim pesan.
-- Profil: identitas, wilayah penugasan, dan edit kontak.
+- **Beranda** (`feed.js`): beranda sosial tim wilayah, sama konsepnya dengan Beranda kader. Komposer (teks + 1 foto), kartu postingan dengan nama/foto/peran penulis, suka, komentar & balasan, bagikan (Web Share/salin tautan), ubah/hapus postingan sendiri, laporkan postingan, gulir tanpa batas, pembaruan realtime, dan bel notifikasi interaksi. Akses dibatasi RLS ke satu tim (koordinator + kader binaan).
+- **Kader**: pencarian, filter, detail, pendaftaran NIK, status, dan catatan pembinaan.
+- **Penugasan**: kirim dan pantau tugas kader.
+- **Monitoring**: pilihan periode (minggu/bulan ini), ringkasan kader aktif, pemeriksaan, temuan jentik, ABJ terhadap target 95%, daftar "Perlu perhatian" (ketuk untuk membuka daftar kader/tindak lanjut/detail kader), dan kinerja per kader.
+- **Laporan**: tab *Laporan harian* (navigasi tanggal + filter kategori, tiap laporan ditampilkan sebagai ringkasan terbaca) dan tab *Tindak lanjut* (temuan, demam, kasus, dan kendala yang perlu dipantau).
+- **Obrolan**: daftar kontak kader aktif, pesan masuk/keluar, tanda baca, dan kirim pesan.
+- **Profil**: identitas, wilayah penugasan, dan edit kontak.
 - Login, aktivasi bertahap NIK, dan verifikasi email.
+
+Ringkasan dashboard lama (kartu statistik, "Perlu perhatian", aktivitas terbaru) sudah dipindahkan ke Monitoring dan Laporan; halaman "Beranda Sosial" terpisah digabung ke Beranda. Tidak ada perubahan database: semua tabel, kebijakan RLS, dan bucket `feed-media` yang dipakai sudah tersedia.
 
 ## Deployment
 1. Ekstrak isi ZIP ke folder hosting khusus, misalnya `/koordinator/`.
