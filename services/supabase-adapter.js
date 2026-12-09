@@ -72,6 +72,7 @@ function mapProfile(p) {
     nik: p?.nik || '',
     email: p?.email || '',
     phone: p?.telepon || p?.hp || '',
+    foto: p?.foto_url || null,
     alamat: p?.alamat || '',
     status: p?.status || 'Tidak diketahui',
     region: regionText(w),
@@ -310,35 +311,35 @@ export const supabaseAdapter = {
   async getActivities() { return flattenTasks(await getTasks()); },
   async getPerformance(period = 'bulan_ini') { return getPerformance(period); },
   async getChats() {
-    const { data: authData, error: authError } = await supabase.auth.getUser();
-    if (authError || !authData?.user) throw new Error('Sesi login tidak ditemukan. Silakan masuk kembali.');
-    const uid = authData.user.id;
-    const [contacts, messageResult] = await Promise.all([
-      rpc('chat_contacts'),
-      supabase.from('pesan').select('id,dari,ke,teks,dibuat_at,dibaca_at').or(`dari.eq.${uid},ke.eq.${uid}`).order('dibuat_at', { ascending: false }).limit(300)
-    ]);
-    if (messageResult.error) throw new Error(normalizeError(messageResult.error));
-    const grouped = new Map();
-    for (const p of asArray(contacts)) grouped.set(String(p.id), { id:String(p.id), name:p.nama||'Pengguna', role:p.role||'pengguna', last:p.pesan_terakhir||'Mulai percakapan', time:p.waktu_terakhir||null, unread:Number(p.belum_dibaca||0), messages:[] });
-    for (const m of asArray(messageResult.data)) {
-      const otherId=String(m.dari===uid?m.ke:m.dari);
-      if(!grouped.has(otherId)) continue;
-      const chat=grouped.get(otherId);
-      chat.messages.unshift({id:m.id,from:String(m.dari),to:String(m.ke),text:m.teks,time:m.dibuat_at,readAt:m.dibaca_at});
-      if(!chat.time||new Date(m.dibuat_at)>new Date(chat.time)){chat.last=m.teks;chat.time=m.dibuat_at;}
-      if(m.ke===uid&&!m.dibaca_at)chat.unread++;
-    }
-    return [...grouped.values()].sort((a,b)=>new Date(b.time||0)-new Date(a.time||0));
+    const rows = await rpc('pesan_kontak');
+    return asArray(rows).map(p => ({
+      id:String(p.id), name:p.nama||'Pengguna', role:p.peran||'Anggota Jumantik', foto:p.foto_url||null,
+      last:p.terakhir||'Mulai percakapan', time:p.terakhir_at||null,
+      unread:Number(p.belum||0), status:p.terakhir_status||null, mine:!!p.terakhir_dari_saya
+    }));
   },
-  async getChatMessages(peerId) {
-    const data=await rpc('chat_thread',{p_peer:peerId});
-    return asArray(data?.pesan).map((m,i)=>({id:String(i),mine:!!m.dari_saya,text:m.teks,time:m.waktu_iso||m.waktu}));
+  async getChatMessages(peerId,beforeId=null,limit=60) {
+    const data=await rpc('pesan_riwayat',{p_id:peerId,p_sebelum:beforeId,p_batas:limit});
+    const c=data?.kontak||{};
+    return {
+      contact:{id:String(c.id||peerId),name:c.nama||'Pengguna',role:c.peran||'Anggota Jumantik',foto:c.foto_url||null,lastSeen:c.terakhir_dilihat||null},
+      hasMore:!!data?.ada_lagi,
+      messages:asArray(data?.pesan).map(m=>({id:String(m.id),mine:!!m.dari_saya,text:m.teks,time:m.at,status:m.status||null}))
+    };
   },
+  async markChatRead(peerId) { return rpc('pesan_baca',{p_dari:peerId}); },
   async sendChatMessage(peerId,text) {
     const message=String(text||'').trim();
     if(!message) throw new Error('Pesan tidak boleh kosong.');
     if(message.length>1000) throw new Error('Pesan maksimal 1.000 karakter.');
-    return rpc('chat_send',{p_peer:peerId,p_teks:message});
+    const clientId=crypto.randomUUID();
+    return rpc('pesan_kirim',{p_ke:peerId,p_teks:message,p_client_id:clientId});
+  },
+  subscribeChatMessages(onChange) {
+    const channel=supabase.channel(`jw-chat-${crypto.randomUUID()}`)
+      .on('postgres_changes',{event:'*',schema:'public',table:'pesan'},payload=>onChange?.(payload))
+      .subscribe();
+    return () => { supabase.removeChannel(channel).catch(()=>{}); };
   },
   async getAssignments() { return asArray(await rpc('tugas_penugasan_saya')); },
   async createAssignment(payload) {
