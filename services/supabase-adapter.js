@@ -469,6 +469,27 @@ export const supabaseAdapter = {
     if (error) throw new Error(normalizeError(error));
     return true;
   },
+  async listInboxNotifications(limit = 60) {
+    const data = await rpc('inbox_saya', { p_batas: Math.min(100, Math.max(1, Number(limit) || 60)), p_sebelum: null });
+    return asArray(data?.item).map(n => ({
+      id: String(n.id), jenis: n.jenis || 'sistem', tingkat: n.tingkat || 'info',
+      judul: n.judul || 'Pembaruan Jumantik', isi: n.isi || '', tautan: n.tautan || '',
+      kunci: n.kunci || '', meta: n.meta || {}, dibuat_at: n.dibuat_at,
+      dibaca_at: n.dibaca_at || null, read: !!n.dibaca_at
+    }));
+  },
+  async inboxUnreadCount() {
+    const data = await rpc('inbox_hitung');
+    return Number(data?.belum || 0);
+  },
+  async markInboxRead(id) {
+    await rpc('inbox_baca', { p_id: id, p_kunci: null });
+    return true;
+  },
+  async markAllInboxRead() {
+    await rpc('inbox_baca_semua');
+    return true;
+  },
   /** Berlangganan perubahan feed secara realtime. Mengembalikan fungsi untuk berhenti. */
   subscribeFeed({ onFeed, onNotif } = {}) {
     let channel = null, stopped = false;
@@ -479,6 +500,7 @@ export const supabaseAdapter = {
       for (const table of ['feed_posts', 'feed_comments', 'feed_reactions', 'feed_shares'])
         channel.on('postgres_changes', { event: '*', schema: 'public', table }, () => onFeed?.());
       channel.on('postgres_changes', { event: '*', schema: 'public', table: 'feed_notifications', filter: 'recipient_id=eq.' + me }, () => onNotif?.());
+      channel.on('postgres_changes', { event: '*', schema: 'public', table: 'inbox', filter: 'user_id=eq.' + me }, () => onNotif?.());
       channel.subscribe();
     })().catch(e => console.warn('Realtime feed belum tersedia:', e.message));
     return () => { stopped = true; if (channel) supabase.removeChannel(channel); };
