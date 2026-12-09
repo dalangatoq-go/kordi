@@ -143,6 +143,33 @@ async function currentProfile() {
 async function getTasks() { return rpc('koor_tugas'); }
 async function getPerformance(period = 'bulan_ini') { return rpc('koor_kinerja', { p_periode: period }); }
 
+/* ---------- Pembantu feed ---------- */
+const FEED_COLS = 'id,author_id,content,media_urls,created_at,edited_at,feed_reactions(user_id),feed_comments(count),feed_shares(count)';
+async function sessionUid() {
+  const { data } = await supabase.auth.getSession();
+  return data?.session?.user?.id || null;
+}
+async function feedMap(rows) {
+  const me = await sessionUid();
+  const paths = [...new Set(rows.flatMap(r => asArray(r.media_urls)).filter(Boolean))];
+  const signed = {};
+  if (paths.length) {
+    const { data, error } = await supabase.storage.from('feed-media').createSignedUrls(paths, 86400);
+    if (error) console.warn('Foto feed tidak dapat ditandatangani:', error.message);
+    for (const item of asArray(data)) if (item?.signedUrl) signed[item.path] = item.signedUrl;
+  }
+  return rows.map(r => {
+    const reactions = asArray(r.feed_reactions);
+    return {
+      id: r.id, author: r.author_id, content: r.content || '',
+      created: new Date(r.created_at).getTime(), edited: !!r.edited_at,
+      media: asArray(r.media_urls).map(p => signed[p]).filter(Boolean),
+      reacts: reactions.length, reacted: reactions.some(x => x.user_id === me),
+      comments: Number(r.feed_comments?.[0]?.count || 0), shares: Number(r.feed_shares?.[0]?.count || 0)
+    };
+  });
+}
+
 export const supabaseAdapter = {
   auth: {
     async checkNik(nik) {
@@ -234,7 +261,7 @@ export const supabaseAdapter = {
     return {
       total, active: Number(k.aktif || 0), pending: Number(k.menunggu || 0), inactive: Number(p.jumlah.nonaktif || 0),
       activities: acts.length, houses: Number(wk.kunjungan || 0), positive: Number(wk.positif || 0),
-      reports: acts.length, tasks: Number(d?.perlu_tindakan?.tindak_lanjut_tertunda || 0) + Number(d?.perlu_tindakan?.menunggu_aktivasi || 0),
+      reports: acts.length, tertunda: Number(d?.perlu_tindakan?.tindak_lanjut_tertunda || 0), tasks: Number(d?.perlu_tindakan?.tindak_lanjut_tertunda || 0) + Number(d?.perlu_tindakan?.menunggu_aktivasi || 0),
       weekly: [{ label: 'Minggu ini', houses: Number(wk.kunjungan || 0), reports: weeklyReports }],
       abj: wk.abj ?? null, month, attention: asArray(d?.perlu_perhatian), region: regionText(d?.wilayah)
     };
@@ -319,41 +346,142 @@ export const supabaseAdapter = {
   },
   async updateAssignment(id,status) { return rpc('tugas_penugasan_status',{p_id:id,p_status:status}); },
   async getUnifiedReports(date=new Date().toISOString().slice(0,10)) { return rpc('laporan_terpadu',{p_tanggal:date}); },
-  async getFeed() {
-    const {data,error}=await supabase.from('feed_posts').select('id,author_id,content,media_urls,created_at,feed_reactions(user_id),feed_comments(count)').order('created_at',{ascending:false}).limit(40);
-    if(error) throw new Error(normalizeError(error));
-    return asArray(data);
+  /* ---------- Beranda sosial (feed tim wilayah) ----------
+     Akses dibatasi RLS ke satu tim (koordinator + kader binaannya). author_id/team_id diisi trigger database. */
+  async getFeedMembers() {
+    const map = {};
+    for (const p of asArray(await rpc('profil_daftar_anggota'))) map[p.id] = { id: p.id, nama: p.nama || 'Anggota tim', role: p.role, foto: p.foto_url || null };
+    return map;
   },
-  async createFeedPost(content) {
-    const text=String(content||'').trim(); if(!text||text.length>5000) throw new Error('Isi postingan wajib diisi (maksimal 5.000 karakter).');
-    const {data,error}=await supabase.from('feed_posts').insert({content:text}).select('id,content,created_at').single();
-    if(error) throw new Error(normalizeError(error)); return data;
+  async listFeed({ cursor = 0, size = 10 } = {}) {
+    const from = Math.max(0, Number(cursor) || 0);
+    const { data, error } = await supabase.from('feed_posts').select(FEED_COLS)
+      .order('created_at', { ascending: false }).order('id', { ascending: false }).range(from, from + size - 1);
+    if (error) throw new Error(normalizeError(error));
+    const items = await feedMap(asArray(data));
+    return { items, next: items.length === size ? from + size : null };
+  },
+  async getFeedPost(id) {
+    const { data, error } = await supabase.from('feed_posts').select(FEED_COLS).eq('id', id).maybeSingle();
+    if (error) throw new Error(normalizeError(error));
+    return data ? (await feedMap([data]))[0] : null;
+  },
+  async createFeedPost({ content = '', blob = null } = {}) {
+    const text = String(content || '').trim();
+    if (text.length > 5000) throw new Error('Postingan maksimal 5.000 karakter.');
+    if (!text && !blob) throw new Error('Tulis sesuatu atau tambahkan foto.');
+    const me = await sessionUid(); if (!me) throw new Error('Sesi login tidak ditemukan.');
+    const id = crypto.randomUUID();
+    let paths = [];
+    if (blob) {
+      if (!/^image\/(jpeg|png|webp)$/i.test(blob.type)) throw new Error('Gunakan foto JPG, PNG, atau WEBP.');
+      if (blob.size > 8 * 1024 * 1024) throw new Error('Ukuran foto maksimal 8 MB.');
+      const path = `${me}/${id}-${Date.now()}.jpg`;
+      const up = await supabase.storage.from('feed-media').upload(path, blob, { contentType: blob.type, upsert: false, cacheControl: '3600' });
+      if (up.error) throw new Error(normalizeError(up.error));
+      paths = [path];
+    }
+    const { data, error } = await supabase.from('feed_posts').insert({ id, content: text, media_urls: paths })
+      .select('id,author_id,content,media_urls,created_at,edited_at').single();
+    if (error) {
+      if (paths.length) await supabase.storage.from('feed-media').remove(paths).catch(() => {});
+      throw new Error(normalizeError(error));
+    }
+    return (await feedMap([{ ...data, feed_reactions: [], feed_comments: [{ count: 0 }], feed_shares: [{ count: 0 }] }]))[0];
+  },
+  async updateFeedPost(id, content) {
+    const text = String(content || '').trim();
+    if (!text || text.length > 5000) throw new Error('Isi postingan harus 1–5.000 karakter.');
+    const { data, error } = await supabase.from('feed_posts').update({ content: text }).eq('id', id).select('id,content,edited_at').single();
+    if (error) throw new Error(normalizeError(error));
+    return data;
+  },
+  async deleteFeedPost(id) {
+    const { data: row } = await supabase.from('feed_posts').select('media_urls').eq('id', id).maybeSingle();
+    const { error } = await supabase.from('feed_posts').delete().eq('id', id);
+    if (error) throw new Error(normalizeError(error));
+    const paths = asArray(row?.media_urls).filter(Boolean);
+    if (paths.length) await supabase.storage.from('feed-media').remove(paths).catch(() => {});
+    return true;
+  },
+  async setFeedReaction(postId, on) {
+    if (on) {
+      const { error } = await supabase.from('feed_reactions').insert({ post_id: postId, reaction: 'like' });
+      if (error && !/duplicate key|unique constraint/i.test(error.message || '')) throw new Error(normalizeError(error));
+    } else {
+      const me = await sessionUid();
+      const { error } = await supabase.from('feed_reactions').delete().eq('post_id', postId).eq('user_id', me);
+      if (error) throw new Error(normalizeError(error));
+    }
+    return on;
   },
   async reactFeedPost(postId) {
-    const {data:user}=await supabase.auth.getUser(); if(!user?.user) throw new Error('Sesi login tidak ditemukan.');
-    const {data:existing,error:readError}=await supabase.from('feed_reactions').select('post_id').eq('post_id',postId).eq('user_id',user.user.id).maybeSingle();
-    if(readError) throw new Error(normalizeError(readError));
-    const result=existing?await supabase.from('feed_reactions').delete().eq('post_id',postId).eq('user_id',user.user.id):await supabase.from('feed_reactions').insert({post_id:postId});
-    if(result.error) throw new Error(normalizeError(result.error)); return !existing;
+    const me = await sessionUid();
+    const { data: existing, error: readError } = await supabase.from('feed_reactions').select('post_id').eq('post_id', postId).eq('user_id', me).maybeSingle();
+    if (readError) throw new Error(normalizeError(readError));
+    await this.setFeedReaction(postId, !existing);
+    return !existing;
   },
-  async reportFeedPost(postId,reason='other') {
-    const {error}=await supabase.from('feed_reports').insert({post_id:postId,reason});
-    if(error) throw new Error(normalizeError(error)); return true;
+  async shareFeedPost(postId) {
+    const { error } = await supabase.from('feed_shares').insert({ post_id: postId });
+    if (error) throw new Error(normalizeError(error));
+    return true;
+  },
+  async reportFeedPost(postId, reason = 'other') {
+    const { error } = await supabase.from('feed_reports').insert({ post_id: postId, reason });
+    if (error) throw new Error(normalizeError(error));
+    return true;
   },
   async getFeedComments(postId) {
-    const {data,error}=await supabase.from('feed_comments').select('id,author_id,content,created_at').eq('post_id',postId).order('created_at',{ascending:true}).limit(100);
-    if(error) throw new Error(normalizeError(error)); return asArray(data);
+    const { data, error } = await supabase.from('feed_comments').select('id,post_id,author_id,parent_id,content,created_at')
+      .eq('post_id', postId).order('created_at', { ascending: true }).limit(300);
+    if (error) throw new Error(normalizeError(error));
+    return asArray(data).map(c => ({ id: c.id, postId: c.post_id, author: c.author_id, parent: c.parent_id || null, text: c.content, created: new Date(c.created_at).getTime() }));
   },
-  async getFeedCommentsForPosts(postIds) {
-    const ids=asArray(postIds).filter(Boolean); if(!ids.length) return {};
-    const {data,error}=await supabase.from('feed_comments').select('id,post_id,author_id,content,created_at').in('post_id',ids).order('created_at',{ascending:true}).limit(500);
-    if(error) throw new Error(normalizeError(error));
-    const grouped={}; for(const row of asArray(data)){(grouped[row.post_id]??=[]).push(row);} return grouped;
+  async addFeedComment(postId, content, parentId = null) {
+    const text = String(content || '').trim();
+    if (!text || text.length > 1000) throw new Error('Komentar harus 1–1.000 karakter.');
+    const { data, error } = await supabase.from('feed_comments').insert({ post_id: postId, content: text, parent_id: parentId || null })
+      .select('id,post_id,author_id,parent_id,content,created_at').single();
+    if (error) throw new Error(normalizeError(error));
+    return { id: data.id, postId: data.post_id, author: data.author_id, parent: data.parent_id || null, text: data.content, created: new Date(data.created_at).getTime() };
   },
-  async addFeedComment(postId,content) {
-    const text=String(content||'').trim(); if(!text||text.length>1000) throw new Error('Komentar harus 1–1.000 karakter.');
-    const {data,error}=await supabase.from('feed_comments').insert({post_id:postId,content:text}).select('id,content,created_at').single();
-    if(error) throw new Error(normalizeError(error)); return data;
+  async removeFeedComment(id) {
+    const { error } = await supabase.from('feed_comments').delete().eq('id', id);
+    if (error) throw new Error(normalizeError(error));
+    return true;
+  },
+  async listFeedNotifications() {
+    const { data, error } = await supabase.from('feed_notifications').select('id,actor_id,post_id,kind,created_at,read_at')
+      .order('created_at', { ascending: false }).limit(40);
+    if (error) throw new Error(normalizeError(error));
+    return asArray(data).map(n => ({ id: n.id, actor: n.actor_id, postId: n.post_id, kind: n.kind, created: new Date(n.created_at).getTime(), read: !!n.read_at }));
+  },
+  async feedUnreadCount() {
+    const { count, error } = await supabase.from('feed_notifications').select('id', { count: 'exact', head: true }).is('read_at', null);
+    if (error) throw new Error(normalizeError(error));
+    return Number(count || 0);
+  },
+  async markFeedNotificationsRead(id = null) {
+    let q = supabase.from('feed_notifications').update({ read_at: new Date().toISOString() }).is('read_at', null);
+    if (id) q = q.eq('id', id);
+    const { error } = await q;
+    if (error) throw new Error(normalizeError(error));
+    return true;
+  },
+  /** Berlangganan perubahan feed secara realtime. Mengembalikan fungsi untuk berhenti. */
+  subscribeFeed({ onFeed, onNotif } = {}) {
+    let channel = null, stopped = false;
+    (async () => {
+      const me = await sessionUid();
+      if (!me || stopped) return;
+      channel = supabase.channel('jw-coordinator-feed-' + me);
+      for (const table of ['feed_posts', 'feed_comments', 'feed_reactions', 'feed_shares'])
+        channel.on('postgres_changes', { event: '*', schema: 'public', table }, () => onFeed?.());
+      channel.on('postgres_changes', { event: '*', schema: 'public', table: 'feed_notifications', filter: 'recipient_id=eq.' + me }, () => onNotif?.());
+      channel.subscribe();
+    })().catch(e => console.warn('Realtime feed belum tersedia:', e.message));
+    return () => { stopped = true; if (channel) supabase.removeChannel(channel); };
   },
   async getProfile() { return currentProfile(); },
   async updateProfile(payload) {
