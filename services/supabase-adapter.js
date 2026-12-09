@@ -63,6 +63,7 @@ function regionText(value) {
   if (value.kota) parts.push(value.kota);
   return parts.join(' · ') || JSON.stringify(value);
 }
+function publicProfilePhoto(value) { return value ? (String(value).startsWith('http') ? value : supabase.storage.from('foto-profil').getPublicUrl(value).data.publicUrl) : null; }
 function mapProfile(p) {
   const w = p?.wilayah || {};
   return {
@@ -72,7 +73,7 @@ function mapProfile(p) {
     nik: p?.nik || '',
     email: p?.email || '',
     phone: p?.telepon || p?.hp || '',
-    foto: p?.foto_url || null,
+    foto: publicProfilePhoto(p?.foto_url),
     alamat: p?.alamat || '',
     status: p?.status || 'Tidak diketahui',
     region: regionText(w),
@@ -313,7 +314,7 @@ export const supabaseAdapter = {
   async getChats() {
     const rows = await rpc('pesan_kontak');
     return asArray(rows).map(p => ({
-      id:String(p.id), name:p.nama||'Pengguna', role:p.peran||'Anggota Jumantik', foto:p.foto_url||null,
+      id:String(p.id), name:p.nama||'Pengguna', role:p.peran||'Anggota Jumantik', foto:publicProfilePhoto(p.foto_url),
       last:p.terakhir||'Mulai percakapan', time:p.terakhir_at||null,
       unread:Number(p.belum||0), status:p.terakhir_status||null, mine:!!p.terakhir_dari_saya
     }));
@@ -322,7 +323,7 @@ export const supabaseAdapter = {
     const data=await rpc('pesan_riwayat',{p_id:peerId,p_sebelum:beforeId,p_batas:limit});
     const c=data?.kontak||{};
     return {
-      contact:{id:String(c.id||peerId),name:c.nama||'Pengguna',role:c.peran||'Anggota Jumantik',foto:c.foto_url||null,lastSeen:c.terakhir_dilihat||null},
+      contact:{id:String(c.id||peerId),name:c.nama||'Pengguna',role:c.peran||'Anggota Jumantik',foto:publicProfilePhoto(c.foto_url),lastSeen:c.terakhir_dilihat||null},
       hasMore:!!data?.ada_lagi,
       messages:asArray(data?.pesan).map(m=>({id:String(m.id),mine:!!m.dari_saya,text:m.teks,time:m.at,status:m.status||null}))
     };
@@ -511,6 +512,19 @@ export const supabaseAdapter = {
     const phone = String(payload.phone || payload.telepon || '').trim();
     const address = String(payload.alamat || '').trim();
     await rpc('koor_ubah_profil', { p_hp: phone, p_alamat: address });
+    return currentProfile();
+  },
+  async updateProfilePhoto(file) {
+    if (!file || !/^image\/(jpeg|png|webp)$/i.test(file.type)) throw new Error('Pilih foto JPG, PNG, atau WEBP.');
+    if (file.size > 5 * 1024 * 1024) throw new Error('Ukuran foto maksimal 5 MB.');
+    const profile = await currentProfile();
+    if (!profile.id) throw new Error('Identitas akun tidak ditemukan. Silakan masuk ulang.');
+    const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
+    const path = `${profile.id}/${crypto.randomUUID()}.${ext}`;
+    const { data, error } = await supabase.storage.from('foto-profil').upload(path, file, { contentType: file.type, upsert: false, cacheControl: '3600' });
+    if (error) throw new Error(normalizeError(error));
+    try { await rpc('koor_ubah_foto_profil', { p_foto_path: data.path }); }
+    catch (error) { await supabase.storage.from('foto-profil').remove([data.path]).catch(() => {}); throw error; }
     return currentProfile();
   },
   async logout() { return this.auth.logout(); }
